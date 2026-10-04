@@ -1,21 +1,15 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# R8 rules for release builds (minifyEnabled + shrinkResources).
+# Hilt, Compose, Firebase, AndroidX and kotlin-parcelize ship their own consumer rules.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Keep file/line info so Crashlytics and Play Console can show readable stack traces
+# (the mapping file is uploaded by the Crashlytics plugin and bundled into the AAB for Play).
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Crashlytics: keep custom exception names readable.
+-keep public class * extends java.lang.Exception
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Enums looked up by name: NeuTheme is persisted in SharedPreferences ("selected_theme")
+# and ConversionOrigin is passed to ConversionService as a string extra.
+-keepclassmembers enum com.rajatnagpure.pcmplayerconverter.ui.theme.NeuTheme { <fields>; }
+-keepclassmembers enum com.rajatnagpure.pcmplayerconverter.service.ConversionOrigin { <fields>; }

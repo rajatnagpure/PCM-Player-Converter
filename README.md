@@ -123,3 +123,23 @@ adb kill-server && adb start-server && adb devices
 ```
 
 The phone and the Mac must be on the same Wi-Fi. Wireless debugging switches itself off after the phone reboots or changes network, so turn it back on under *Settings → Developer options → Wireless debugging*.
+
+## Release builds (R8)
+
+Release builds are **shrunk and obfuscated with R8** (`minifyEnabled true`, `shrinkResources true`). Play Console's "DEX code optimisation" vital requires this. Rules are in [`app/proguard-rules.pro`](app/proguard-rules.pro).
+
+- **Readable crash reports:** the Crashlytics plugin uploads the mapping file during the release build. The mapping is also packed into the `.aab`, so Play Console deobfuscates its crash reports automatically.
+- **Reflection:** if you add code that looks up classes, fields or enum constants by name (for example saved enum names, JSON parsing or reflection), add a `-keep` rule for it.
+- **Before every release, test the release build on a device**, because R8 problems only appear at runtime. One way is to sign it with the debug key:
+
+```bash
+./gradlew assembleRelease
+```
+
+```bash
+$ANDROID_HOME/build-tools/36.1.0/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --ks-key-alias androiddebugkey --out app-release-test.apk app/build/outputs/apk/release/app-release-unsigned.apk
+```
+
+```bash
+adb install -r app-release-test.apk
+```

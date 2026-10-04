@@ -38,7 +38,9 @@ android {
             buildConfigField "boolean", "ANALYTICS_ENABLED", debugAnalytics
         }
         release {
-            minifyEnabled false
+            // R8 shrinking + obfuscation (Play Console "DEX code optimisation" vital).
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             manifestPlaceholders = [analyticsCollectionEnabled: "true"]
             buildConfigField "boolean", "ANALYTICS_ENABLED", "true"
