@@ -24,15 +24,23 @@ An Android app for working with raw **PCM** audio:
 | JDK | 21 (Android Studio's bundled JBR, or any installed JDK 21) |
 | Android SDK | compileSdk / targetSdk 36, minSdk 23 |
 | Gradle | 9.8 (via the wrapper) |
-| AGP / Kotlin | 9.0 / 2.4 |
+| AGP / Kotlin | 9.0 / 2.2 |
 
 All versions are defined in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
 
-AGP is pinned to **9.0.0** because Android Studio 2025.2 can't sync anything newer ("Latest supported version is AGP 9.0.0"). After updating Android Studio you can raise `agp` in the catalog.
+Versions are pinned to what **Android Studio 2025.2** supports:
+- **AGP 9.0.0.** Studio can't sync anything newer ("Latest supported version is AGP 9.0.0").
+- **Kotlin 2.2.21** and **Hilt 2.59.2.** Studio's built-in Kotlin support reads Kotlin libraries only up to 2.3. Kotlin 2.4, or Hilt 2.60+ (which pulls in `kotlin-stdlib` 2.3.21), triggers "Kotlin runtime library has an unsupported binary format".
+
+After updating Android Studio you can raise `agp`, `kotlin` and `hilt` in the catalog. To check which Kotlin runtime the app ends up with, run:
+
+```bash
+./gradlew :app:dependencyInsight --configuration debugRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib
+```
 
 > **Android Studio tips for this project**
 > - Don't run a terminal `./gradlew` build while Android Studio is building. Both write to `app/build/`, which can corrupt the output (for example, dex-merge errors).
-> - Studio 2025.2's **Apply Changes / Live Edit** compiles with an older built-in Kotlin than the project's 2.4. If the app crashes right after a hot-swap with `NoSuchMethodError`, use **Run** with a full reinstall, or turn Live Edit off under *Settings → Editor → Live Edit*.
+> - Studio 2025.2's **Apply Changes / Live Edit** compiles with Studio's built-in Kotlin, which can differ from the project's. If the app crashes right after a hot-swap with `NoSuchMethodError`, use **Run** with a full reinstall, or turn Live Edit off under *Settings → Editor → Live Edit*.
 
 ### "Gradle requires JVM 17 or later to run"
 
@@ -105,3 +113,13 @@ Run lint:
 ## Contributing
 
 Issues and pull requests are welcome. Feature requests can also go through the in-app **Request Feature** form.
+
+## Debugging on a phone over Wi-Fi
+
+If your phone has **Wireless debugging** on but `adb devices` doesn't list it, the adb server is usually just stuck. Restart it:
+
+```bash
+adb kill-server && adb start-server && adb devices
+```
+
+The phone and the Mac must be on the same Wi-Fi. Wireless debugging switches itself off after the phone reboots or changes network, so turn it back on under *Settings → Developer options → Wireless debugging*.
