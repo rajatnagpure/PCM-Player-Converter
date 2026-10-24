@@ -1,0 +1,112 @@
+<!doctype html>
+<!-- Google Play feature graphic, 1024x500. Render with:
+     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+       --force-device-scale-factor=1 --window-size=1024,500 --screenshot=feature_graphic_raw.png feature_graphic.html
+     Screens are real Pixel 9 captures (screen_front.png / screen_back.png). -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #2E3239;
+    --light: #454B55;
+    --dark: #1A1C20;
+    --accent: #007FFF;
+    --accent-2: #00D2FF;
+    --text: #E6EAF0;
+    --muted: #9AA3B2;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1024px; height: 500px; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(900px 500px at 78% 40%, rgba(0,127,255,0.20), transparent 60%),
+      radial-gradient(700px 420px at 10% 0%, #3a3f48 0%, transparent 60%),
+      linear-gradient(135deg, #30353d 0%, #24282e 55%, #1c1f24 100%);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    color: var(--text);
+    position: relative;
+  }
+  /* decorative sine waves */
+  .waves { position: absolute; inset: 0; }
+
+  .left {
+    position: absolute; left: 64px; top: 0; bottom: 0; width: 520px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .brand { display: flex; align-items: center; gap: 22px; margin-bottom: 26px; }
+  .logo {
+    width: 104px; height: 104px; border-radius: 28px; background: var(--bg);
+    box-shadow: -8px -8px 18px rgba(80,87,99,0.55), 10px 12px 24px rgba(10,11,13,0.75);
+    display: flex; align-items: center; justify-content: center; flex: none;
+  }
+  .title { line-height: 1.02; }
+  .title .pcm { font-size: 60px; font-weight: 800; color: var(--accent); letter-spacing: 1px; }
+  .title .rest { font-size: 26px; font-weight: 700; color: var(--text); letter-spacing: 0.5px; }
+  .tagline {
+    font-size: 25px; font-weight: 600; line-height: 1.35; color: var(--text); margin-bottom: 26px;
+  }
+  .tagline b { color: var(--accent-2); font-weight: 700; }
+  .chips { display: flex; gap: 12px; flex-wrap: wrap; }
+  .chip {
+    font-size: 17px; font-weight: 700; letter-spacing: 1.5px; color: var(--accent-2);
+    padding: 9px 16px; border-radius: 14px; background: var(--bg);
+    box-shadow: -4px -4px 9px rgba(80,87,99,0.5), 5px 6px 12px rgba(10,11,13,0.7);
+  }
+
+  /* phones */
+  .phone {
+    position: absolute; width: 230px; height: 464px; border-radius: 36px; padding: 9px;
+    background: linear-gradient(160deg, #3b4049, #16181c);
+    box-shadow: 0 30px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.06) inset;
+  }
+  .phone .screen {
+    width: 100%; height: 100%; border-radius: 28px; overflow: hidden; background: #22262c;
+  }
+  /* Screens are 1080x2424 Pixel 9 captures; shift up by the status bar (150px of 1080 width)
+     so only the app is visible. Phone height = 18px bezel + 212px * 2274/1080. */
+  .phone img { width: 100%; height: auto; display: block; margin-top: -29.4px; }
+  .phone.front { right: 70px; top: 40px; transform: rotate(-7deg); z-index: 2; }
+  .phone.back  { right: 255px; top: 112px; transform: rotate(-13deg) scale(0.8); opacity: 0.9; z-index: 1;
+                 filter: saturate(0.9) brightness(0.85); }
+</style>
+</head>
+<body>
+  <svg class="waves" width="1024" height="500" viewBox="0 0 1024 500" aria-hidden="true">
+    <defs>
+      <linearGradient id="fade" x1="0" x2="1">
+        <stop offset="0" stop-color="#007FFF" stop-opacity="0"/>
+        <stop offset="0.45" stop-color="#007FFF" stop-opacity="0.35"/>
+        <stop offset="1" stop-color="#00D2FF" stop-opacity="0.05"/>
+      </linearGradient>
+    </defs>
+    <path d="M0 410 C 90 350, 170 350, 256 410 S 422 470, 512 410 S 678 350, 768 410 S 934 470, 1024 410"
+          fill="none" stroke="url(#fade)" stroke-width="3"/>
+    <path d="M0 440 C 64 405, 128 405, 192 440 S 320 475, 384 440 S 512 405, 576 440 S 704 475, 768 440 S 896 405, 1024 440"
+          fill="none" stroke="url(#fade)" stroke-width="2" opacity="0.6"/>
+  </svg>
+
+  <div class="left">
+    <div class="brand">
+      <div class="logo">
+        <!-- app sine-wave logo (drawer_logo.xml) -->
+        <svg width="74" height="74" viewBox="18 18 68 68">
+          <path d="M 30 54 C 36 30, 48 30, 54 54 C 60 78, 72 78, 78 54" fill="none"
+                stroke="#007FFF" stroke-width="6" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="title">
+        <div class="pcm">PCM</div>
+        <div class="rest">PLAYER &amp; CONVERTER</div>
+      </div>
+    </div>
+    <div class="tagline">Play, convert &amp; record<br><b>raw PCM audio</b> in seconds</div>
+    <div class="chips">
+      <span class="chip">WAV</span><span class="chip">M4A</span><span class="chip">FLAC</span><span class="chip">PCM</span>
+    </div>
+  </div>
+
+  <div class="phone back"><div class="screen"><img src="screen_back.png" alt=""></div></div>
+  <div class="phone front"><div class="screen"><img src="screen_front.png" alt=""></div></div>
+</body>
+</html>

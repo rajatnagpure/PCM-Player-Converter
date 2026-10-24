@@ -475,6 +475,36 @@ Also update your privacy policy to say the app uses Google Analytics for Firebas
 
 ---
 
+## Campaign links (UTM) for this app
+
+**No setup is needed.** When someone installs from a Play Store link that has a `referrer` parameter, the Play Store hands those tags to the app on first launch. Firebase Analytics reads them through the Install Referrer service (the `BIND_GET_INSTALL_REFERRER_SERVICE` permission is merged in automatically), and GA4 stores them as the install's **source / medium / campaign**.
+
+**How to build a link:** take the listing URL and add `&referrer=` followed by the UTM tags. In the tags, write `=` as `%3D` and `&` as `%26`:
+
+```
+https://play.google.com/store/apps/details?id=com.rajatnagpure.pcmplayerconverter&referrer=utm_source%3D<source>%26utm_medium%3D<medium>%26utm_campaign%3D<campaign>
+```
+
+| Use | utm_source | utm_medium | utm_campaign | Link |
+|---|---|---|---|---|
+| LinkedIn post (v8 launch) | `linkedin` | `social` | `launch_v8` | `https://play.google.com/store/apps/details?id=com.rajatnagpure.pcmplayerconverter&referrer=utm_source%3Dlinkedin%26utm_medium%3Dsocial%26utm_campaign%3Dlaunch_v8` |
+
+To tell two posts in the same campaign apart, add `%26utm_content%3D<post_name>`.
+
+**Where installs show up**
+- **GA4:** go to analytics.google.com → **Reports → Acquisition → User acquisition**. Set the table to **First user source / medium** or **First user campaign**. Data can take 24–48 hours to appear.
+- **Play Console:** your app → **Grow users → Store performance → Store analysis → Traffic sources**, which lists UTM campaigns.
+- **Terminal:**
+  ```bash
+  python3 scripts/firebase/ga4.py report
+  ```
+  This shows totals; use GA4 for the per-campaign breakdown.
+
+**Limits**
+- The referrer only reaches the app when the link is opened **on the phone**, through the Play Store app. That's the normal case for LinkedIn's mobile app.
+- Installing from a desktop browser with "Install on device" doesn't carry the referrer, so those installs show as `google-play / organic`.
+- Attribution happens only once per install, so people who already have the app aren't counted.
+
 ## Reference: what the app sends
 
 - All event and parameter names are defined in `app/src/main/java/com/rajatnagpure/pcmplayerconverter/analytics/AnalyticsEvents.kt`.
