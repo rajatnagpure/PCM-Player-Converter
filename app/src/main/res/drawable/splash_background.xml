@@ -3,9 +3,10 @@
     <item>
         <color android:color="#22262E"/> <!-- NeuBackground -->
     </item>
+    <!-- Android 6 and 7. The launcher icon is too small to use here; newer versions use drawable-v26 -->
     <item>
         <bitmap
             android:gravity="center"
-            android:src="@mipmap/ic_launcher"/>
+            android:src="@drawable/splash_logo"/>
     </item>
 </layer-list>
