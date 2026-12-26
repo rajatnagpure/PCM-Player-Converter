@@ -1,18 +1,16 @@
 package com.rajatnagpure.pcmplayerconverter.ui.viewmodel
-import com.rajatnagpure.pcmplayerconverter.ui.components.AppText as Text
 
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsEvents
 import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsTracker
 import com.rajatnagpure.pcmplayerconverter.data.local.LocalFileDataSource
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
-import com.rajatnagpure.pcmplayerconverter.domain.model.PcmEncoding
-import com.rajatnagpure.pcmplayerconverter.domain.usecase.ConvertPcmUseCase
 import com.rajatnagpure.pcmplayerconverter.domain.usecase.PlayAudioUseCase
 import com.rajatnagpure.pcmplayerconverter.service.ConversionEvents
 import com.rajatnagpure.pcmplayerconverter.service.ConversionOrigin
@@ -21,7 +19,6 @@ import com.rajatnagpure.pcmplayerconverter.service.ConversionService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +27,6 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class ConverterViewModel @Inject constructor(
-    private val convertPcmUseCase: ConvertPcmUseCase,
     private val playAudioUseCase: PlayAudioUseCase,
     private val localFileDataSource: LocalFileDataSource,
     savedStateHandle: androidx.lifecycle.SavedStateHandle,
@@ -102,28 +98,7 @@ class ConverterViewModel @Inject constructor(
         importJob?.cancel()
         importingUri = uri.toString()
         importJob = viewModelScope.launch {
-            var file: File? = null
-            try {
-                if ("content".equals(uri.scheme, ignoreCase = true)) {
-                    // prefer a cached copy for content URIs to avoid permission issues
-                    try {
-                        file = localFileDataSource.copyUriToCache(uri)
-                        android.util.Log.d("ConverterViewModel", "Copied content URI to cache: ${file?.absolutePath}")
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        android.util.Log.w("ConverterViewModel", "copyUriToCache failed, will fallback to getFileFromUri", e)
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                android.util.Log.w("ConverterViewModel", "Error while attempting to copy URI to cache", e)
-            }
-
-            if (file == null) {
-                file = localFileDataSource.getFileFromUri(uri)
-            }
+            val file = localFileDataSource.getFileFromUri(uri)
 
             if (file != null) {
                 android.util.Log.d("ConverterViewModel", "File loaded successfully: ${file.name}")
@@ -191,14 +166,16 @@ class ConverterViewModel @Inject constructor(
             putExtra(ConversionService.EXTRA_JOB_ID, System.currentTimeMillis())
         }
         
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            application.startForegroundService(intent)
-        } else {
-            application.startService(intent)
+        try {
+            ContextCompat.startForegroundService(application, intent)
+            _uiState.value = _uiState.value.copy(conversionMessage = "Converting…")
+        } catch (e: Exception) {
+            _uiState.value = _uiState.value.copy(
+                isConverting = false,
+                errorMessage = "Could not start conversion: ${e.message}"
+            )
+            analytics.recordNonFatal(e, mapOf("feature" to "start_conversion"))
         }
-        
-        // conversionMessage is replaced when the result arrives via ConversionEvents
-        _uiState.value = _uiState.value.copy(conversionMessage = "Converting…")
     }
 
     fun togglePlay() {
@@ -234,12 +211,6 @@ class ConverterViewModel @Inject constructor(
         }
     }
 
-    // allow external clearing of conversion message
-    fun clearConversionMessage() {
-        _uiState.value = _uiState.value.copy(conversionMessage = null, conversionSucceeded = null)
-    }
-
-    // one-shot toast shown by the screen
     fun clearToastMessage() {
         _uiState.value = _uiState.value.copy(toastMessage = null)
     }

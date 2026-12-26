@@ -39,13 +39,10 @@ import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsEvents
 import com.rajatnagpure.pcmplayerconverter.ui.components.AppButton
 import com.rajatnagpure.pcmplayerconverter.util.rememberNotificationPermissionGate
 import com.rajatnagpure.pcmplayerconverter.ui.components.NeuCard
-import com.rajatnagpure.pcmplayerconverter.ui.components.AppDialog
 import com.rajatnagpure.pcmplayerconverter.ui.components.AudioConfigSelector
 import com.rajatnagpure.pcmplayerconverter.ui.viewmodel.GeneratorViewModel
 import com.rajatnagpure.pcmplayerconverter.ui.theme.GradientStart
 import com.rajatnagpure.pcmplayerconverter.ui.theme.GradientEnd
-import kotlinx.coroutines.flow.collectLatest
-import java.io.File
 
 @Composable
 fun GeneratorScreen(
@@ -54,29 +51,11 @@ fun GeneratorScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
-
     val context = LocalContext.current
-
-    // React to nav argument once - ensure we only call when real uri present
-    LaunchedEffect(Unit) {
-        val uriFlow = backStackEntry.savedStateHandle.getStateFlow("uri", "{uri}")
-        uriFlow.collectLatest { uriArg ->
-            if (!uriArg.isNullOrBlank() && uriArg != "{uri}" && uriArg != "null") {
-                try {
-                    val parsed = android.net.Uri.parse(uriArg)
-                    android.util.Log.d("GeneratorScreen", "SavedStateHandle uri: $uriArg -> $parsed")
-                    viewModel.onFileSelectedForConversion(parsed, AnalyticsEvents.SOURCE_EXTERNAL)
-                } catch (e: Exception) {
-                    android.util.Log.e("GeneratorScreen", "Error parsing savedStateHandle uri", e)
-                }
-            }
-        }
-    }
 
     LaunchedEffect(uiState.statusMessage) {
         uiState.statusMessage?.let {
             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
-            // ensure the message is shown only once
             viewModel.clearStatusMessage()
         }
     }
@@ -84,6 +63,7 @@ fun GeneratorScreen(
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let {
             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
+            viewModel.clearErrorMessage()
         }
     }
 
@@ -177,16 +157,15 @@ fun GeneratorScreen(
                 if (uiState.isRecording) {
                     StringWaveformView(amplitude = uiState.currentAmplitude)
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text(text = "Recording...", color = com.rajatnagpure.pcmplayerconverter.ui.theme.DarkBlue, style = MaterialTheme.typography.titleMedium)
+                    Text(text = "Recording...", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
                 } else if (uiState.isConverting) {
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
                         color = GradientEnd
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = "Converting to PCM...", color = com.rajatnagpure.pcmplayerconverter.ui.theme.DarkBlue)
+                    Text(text = "Converting to PCM...", color = MaterialTheme.colorScheme.primary)
                 } else if (uiState.selectedFileToConvert != null && !uiState.isRecording) {
-                    // File details when selected
                     val file = uiState.selectedFileToConvert!!
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -194,7 +173,7 @@ fun GeneratorScreen(
                     ) {
                         Icon(Icons.Default.Description, contentDescription = null, tint = GradientEnd)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("File to Convert", style = MaterialTheme.typography.titleMedium, color = com.rajatnagpure.pcmplayerconverter.ui.theme.DarkBlue)
+                        Text("File to Convert", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("Selected: ${file.name}", style = MaterialTheme.typography.bodyLarge)
@@ -207,9 +186,8 @@ fun GeneratorScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
-                    // Idle state
                     uiState.statusMessage?.let {
-                        Text(text = it, color = com.rajatnagpure.pcmplayerconverter.ui.theme.DarkBlue, textAlign = TextAlign.Center)
+                        Text(text = it, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
                     }
                     uiState.errorMessage?.let {
                         Text(text = it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
@@ -276,52 +254,4 @@ fun StringWaveformView(amplitude: Float) {
             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
         )
     }
-}
-
-// AppButton moved to common components
-
-@Composable
-fun SaveFileDialog(
-    suggestedName: String,
-    onDismiss: () -> Unit, 
-    onConfirm: (String) -> Unit
-) {
-    var fileName by remember { mutableStateOf(suggestedName) }
-    
-    AppDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Save File", color = com.rajatnagpure.pcmplayerconverter.ui.theme.DarkBlue) },
-        text = {
-            Column {
-                Text("Enter filename:", color = com.rajatnagpure.pcmplayerconverter.ui.theme.DarkBlue)
-                Spacer(modifier = Modifier.height(8.dp))
-                TextField(
-                    value = fileName,
-                    onValueChange = { fileName = it },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = TextFieldDefaults.colors(
-                        focusedIndicatorColor = com.rajatnagpure.pcmplayerconverter.ui.theme.DarkBlue,
-                        unfocusedIndicatorColor = com.rajatnagpure.pcmplayerconverter.ui.theme.DarkBlue.copy(alpha = 0.5f),
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent
-                    )
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(fileName) },
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GradientEnd)
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = com.rajatnagpure.pcmplayerconverter.ui.theme.DarkBlue)
-            }
-        }
-    )
 }

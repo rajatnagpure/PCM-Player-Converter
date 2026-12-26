@@ -1,9 +1,9 @@
 package com.rajatnagpure.pcmplayerconverter.ui.viewmodel
-import com.rajatnagpure.pcmplayerconverter.ui.components.AppText as Text
 
 import android.net.Uri
 import android.os.Environment
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsEvents
@@ -11,7 +11,6 @@ import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsTracker
 import com.rajatnagpure.pcmplayerconverter.data.local.COPY_BUFFER_BYTES
 import com.rajatnagpure.pcmplayerconverter.data.local.LocalFileDataSource
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
-import com.rajatnagpure.pcmplayerconverter.domain.usecase.ConvertAudioToPcmUseCase
 import com.rajatnagpure.pcmplayerconverter.domain.usecase.RecordAudioUseCase
 import com.rajatnagpure.pcmplayerconverter.service.ConversionEvents
 import com.rajatnagpure.pcmplayerconverter.service.ConversionOrigin
@@ -29,7 +28,6 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class GeneratorViewModel @Inject constructor(
     private val recordAudioUseCase: RecordAudioUseCase,
-    private val convertAudioToPcmUseCase: ConvertAudioToPcmUseCase,
     private val localFileDataSource: LocalFileDataSource,
     savedStateHandle: androidx.lifecycle.SavedStateHandle,
     private val application: android.app.Application,
@@ -247,10 +245,14 @@ class GeneratorViewModel @Inject constructor(
                 putExtra(ConversionService.EXTRA_JOB_ID, System.currentTimeMillis())
             }
 
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                application.startForegroundService(intent)
-            } else {
-                application.startService(intent)
+            try {
+                ContextCompat.startForegroundService(application, intent)
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isConverting = false,
+                    errorMessage = "Could not start conversion: ${e.message}"
+                )
+                analytics.recordNonFatal(e, mapOf("feature" to "start_audio_to_pcm"))
             }
         }
     }
@@ -266,9 +268,12 @@ class GeneratorViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(showSaveDialog = false, tempRecordedFile = null)
     }
 
-    // New helper to let UI clear status messages after showing toast once
     fun clearStatusMessage() {
         _uiState.value = _uiState.value.copy(statusMessage = null)
+    }
+
+    fun clearErrorMessage() {
+        _uiState.value = _uiState.value.copy(errorMessage = null)
     }
 }
 

@@ -9,7 +9,6 @@ import com.rajatnagpure.pcmplayerconverter.data.local.LocalFileDataSource
 import com.rajatnagpure.pcmplayerconverter.service.ConversionEvents
 import com.rajatnagpure.pcmplayerconverter.service.ConversionOrigin
 import com.rajatnagpure.pcmplayerconverter.service.ConversionResult
-import com.rajatnagpure.pcmplayerconverter.domain.usecase.ConvertPcmUseCase
 import com.rajatnagpure.pcmplayerconverter.domain.usecase.PlayAudioUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -38,7 +37,6 @@ import java.io.File
 class ConverterViewModelTest {
 
     private lateinit var testDispatcher: kotlinx.coroutines.test.TestDispatcher
-    private lateinit var convertPcmUseCase: ConvertPcmUseCase
     private lateinit var playAudioUseCase: PlayAudioUseCase
     private lateinit var localFileDataSource: LocalFileDataSource
     private lateinit var application: Application
@@ -52,7 +50,6 @@ class ConverterViewModelTest {
         testDispatcher = StandardTestDispatcher()
         Dispatchers.setMain(testDispatcher)
 
-        convertPcmUseCase = mockk(relaxed = true)
         playAudioUseCase = mockk(relaxed = true)
         localFileDataSource = mockk(relaxed = true)
         application = mockk(relaxed = true)
@@ -68,7 +65,7 @@ class ConverterViewModelTest {
 
     @Test
     fun `onFileSelected updates uiState with selected file`() = runTest {
-        viewModel = ConverterViewModel(convertPcmUseCase, playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
+        viewModel = ConverterViewModel(playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
         
         val mockUri = mockk<Uri>(relaxed = true)
         val fakeFile = File("test.pcm")
@@ -85,7 +82,7 @@ class ConverterViewModelTest {
 
     @Test
     fun `saveFileToUri triggers conversion service and sets isConverting`() = runTest {
-        viewModel = ConverterViewModel(convertPcmUseCase, playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
+        viewModel = ConverterViewModel(playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
         
         // Setup initial state with a file
         val mockUri = mockk<Uri>(relaxed = true)
@@ -111,9 +108,9 @@ class ConverterViewModelTest {
         savedStateHandle["uri"] = "content://com.example/test.pcm"
         
         val fakeFile = File("test.pcm")
-        coEvery { localFileDataSource.copyUriToCache(any()) } returns fakeFile
+        coEvery { localFileDataSource.getFileFromUri(any()) } returns fakeFile
         
-        viewModel = ConverterViewModel(convertPcmUseCase, playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
+        viewModel = ConverterViewModel(playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
         
         testDispatcher.scheduler.advanceUntilIdle()
         
@@ -122,7 +119,7 @@ class ConverterViewModelTest {
 
     @Test
     fun `successful conversion shows conversion completed`() = runTest {
-        viewModel = ConverterViewModel(convertPcmUseCase, playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
+        viewModel = ConverterViewModel(playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
         testDispatcher.scheduler.advanceUntilIdle()
 
         val result = ConversionResult(42L, ConversionOrigin.CONVERTER, success = true, outputName = "song.wav")
@@ -138,7 +135,7 @@ class ConverterViewModelTest {
 
     @Test
     fun `generator results are ignored by the converter`() = runTest {
-        viewModel = ConverterViewModel(convertPcmUseCase, playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
+        viewModel = ConverterViewModel(playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
         testDispatcher.scheduler.advanceUntilIdle()
 
         conversionEvents.publish(ConversionResult(1L, ConversionOrigin.GENERATOR, success = true, outputName = "x.pcm"))
@@ -149,7 +146,7 @@ class ConverterViewModelTest {
 
     @Test
     fun `failed conversion shows failure reason`() = runTest {
-        viewModel = ConverterViewModel(convertPcmUseCase, playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
+        viewModel = ConverterViewModel(playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
         conversionEvents.publish(ConversionResult(7L, ConversionOrigin.CONVERTER, success = false, errorMessage = "Disk full"))
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -159,7 +156,7 @@ class ConverterViewModelTest {
 
     @Test
     fun `file import is logged once without the file name`() = runTest {
-        viewModel = ConverterViewModel(convertPcmUseCase, playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
+        viewModel = ConverterViewModel(playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
         val uri = mockk<Uri>(relaxed = true)
         every { uri.scheme } returns "file"
         every { uri.toString() } returns "file:///sdcard/private name.pcm"
@@ -177,11 +174,11 @@ class ConverterViewModelTest {
 
     @Test
     fun `a newer file wins over one that is still being copied`() = runTest {
-        viewModel = ConverterViewModel(convertPcmUseCase, playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
+        viewModel = ConverterViewModel(playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
         val slow = Uri.parse("content://test/slow.pcm")
         val quick = Uri.parse("content://test/quick.pcm")
-        coEvery { localFileDataSource.copyUriToCache(slow) } coAnswers { delay(5_000); File("slow.pcm") }
-        coEvery { localFileDataSource.copyUriToCache(quick) } returns File("quick.pcm")
+        coEvery { localFileDataSource.getFileFromUri(slow) } coAnswers { delay(5_000); File("slow.pcm") }
+        coEvery { localFileDataSource.getFileFromUri(quick) } returns File("quick.pcm")
 
         viewModel.onFileSelected(slow)
         testDispatcher.scheduler.advanceTimeBy(100)
@@ -193,21 +190,21 @@ class ConverterViewModelTest {
 
     @Test
     fun `the same file is copied once when the screen and the ViewModel both ask for it`() = runTest {
-        viewModel = ConverterViewModel(convertPcmUseCase, playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
+        viewModel = ConverterViewModel(playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
         val uri = Uri.parse("content://test/shared.pcm")
-        coEvery { localFileDataSource.copyUriToCache(uri) } coAnswers { delay(50); File("shared.pcm") }
+        coEvery { localFileDataSource.getFileFromUri(uri) } coAnswers { delay(50); File("shared.pcm") }
 
         viewModel.onFileSelected(uri)
         testDispatcher.scheduler.advanceTimeBy(10)
         viewModel.onFileSelected(uri)
         testDispatcher.scheduler.advanceUntilIdle()
 
-        coVerify(exactly = 1) { localFileDataSource.copyUriToCache(uri) }
+        coVerify(exactly = 1) { localFileDataSource.getFileFromUri(uri) }
     }
 
     @Test
     fun `cancelling the save picker is logged`() = runTest {
-        viewModel = ConverterViewModel(convertPcmUseCase, playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
+        viewModel = ConverterViewModel(playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
         viewModel.cancelSave()
         assertEquals(1, analytics.named(AnalyticsEvents.CONVERSION_CANCELLED).size)
     }
