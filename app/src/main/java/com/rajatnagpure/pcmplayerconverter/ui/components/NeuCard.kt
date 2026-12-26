@@ -1,7 +1,6 @@
 package com.rajatnagpure.pcmplayerconverter.ui.components
-import com.rajatnagpure.pcmplayerconverter.ui.components.AppText as Text
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme

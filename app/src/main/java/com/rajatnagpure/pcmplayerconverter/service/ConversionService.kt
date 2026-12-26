@@ -48,7 +48,6 @@ class ConversionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val inFile = intent?.let { IntentCompat.getSerializableExtra(it, EXTRA_IN_FILE, File::class.java) }
         val outUriString = intent?.getStringExtra(EXTRA_OUT_URI)
-        val outFile = intent?.let { IntentCompat.getSerializableExtra(it, EXTRA_OUT_FILE, File::class.java) } // Legacy/Internal support
         val config = intent?.let { IntentCompat.getParcelableExtra(it, EXTRA_CONFIG, AudioConfig::class.java) }
         val task = intent?.getStringExtra(EXTRA_TASK) ?: TASK_PCM_TO_FORMAT
         val origin = intent?.getStringExtra(EXTRA_ORIGIN)
@@ -56,7 +55,7 @@ class ConversionService : Service() {
             ?: if (task == TASK_AUDIO_TO_PCM) ConversionOrigin.GENERATOR else ConversionOrigin.CONVERTER
         val jobId = intent?.getLongExtra(EXTRA_JOB_ID, 0L)?.takeIf { it != 0L } ?: System.currentTimeMillis()
 
-        if (inFile != null && (outUriString != null || outFile != null)) {
+        if (inFile != null && outUriString != null) {
             ServiceCompat.startForeground(
                 this,
                 ConversionNotifications.PROGRESS_NOTIFICATION_ID,
@@ -73,14 +72,12 @@ class ConversionService : Service() {
                 var tempFile: File? = null
                 var stage = "convert"
                 try {
-                    val outUri = outUriString?.let { Uri.parse(it) }
-                    val canStreamDirect = outFile == null && outUri != null && (
-                        task == TASK_AUDIO_TO_PCM || config?.outputFormat == AudioOutputFormat.WAV
-                    )
+                    val outUri = Uri.parse(outUriString)
+                    val canStreamDirect = task == TASK_AUDIO_TO_PCM || config?.outputFormat == AudioOutputFormat.WAV
                     val outputBytes: Long = if (canStreamDirect) {
                         // Sequential formats (WAV and raw PCM) stream straight to the chosen URI,
                         // avoiding a full temp copy in cacheDir and halving disk writes.
-                        val stream = contentResolver.openOutputStream(outUri!!)
+                        val stream = contentResolver.openOutputStream(outUri)
                             ?: throw IllegalStateException("Could not open the selected file for writing")
                         stream.use { outputStream ->
                             val result = if (task == TASK_AUDIO_TO_PCM) {
@@ -91,28 +88,16 @@ class ConversionService : Service() {
                             result.getOrThrow()
                         }
                     } else {
-                        // MediaMuxer (M4A/FLAC) needs a seekable file, or legacy outFile was supplied.
-                        val workingFile = if (outFile != null) {
-                            outFile
-                        } else {
-                            tempFile = File(cacheDir, "temp_conversion_${System.currentTimeMillis()}")
-                            tempFile
-                        }
+                        // M4A (MediaMuxer) and FLAC (STREAMINFO patch) need a seekable file.
+                        val workingFile = File(cacheDir, "temp_conversion_${System.currentTimeMillis()}")
+                        tempFile = workingFile
 
-                        val result = if (task == TASK_AUDIO_TO_PCM) {
-                            convertAudioToPcmUseCase(inFile, workingFile)
-                        } else {
-                            if (config != null) {
-                                convertPcmUseCase(inFile, workingFile, config)
-                            } else {
-                                throw IllegalArgumentException("Missing config for PCM conversion")
-                            }
-                        }
-                        result.getOrThrow()
+                        val cfg = config ?: throw IllegalArgumentException("Missing config for PCM conversion")
+                        convertPcmUseCase(inFile, workingFile, cfg).getOrThrow()
                         val bytes = workingFile.length()
 
                         stage = "copy_out"
-                        if (outUri != null && tempFile != null && workingFile.exists()) {
+                        if (workingFile.exists()) {
                             val stream = contentResolver.openOutputStream(outUri)
                                 ?: throw IllegalStateException("Could not open the selected file for writing")
                             stream.use { outputStream ->
@@ -124,7 +109,7 @@ class ConversionService : Service() {
                         bytes
                     }
 
-                    val outputName = outUri?.let { displayNameOf(it) } ?: outFile?.name
+                    val outputName = displayNameOf(outUri)
                     analytics.logEvent(
                         AnalyticsEvents.CONVERSION_COMPLETE,
                         eventParams + mapOf(
@@ -204,7 +189,6 @@ class ConversionService : Service() {
     companion object {
         const val EXTRA_IN_FILE = "inFile"
         const val EXTRA_OUT_URI = "outUri"
-        const val EXTRA_OUT_FILE = "outFile"
         const val EXTRA_CONFIG = "config"
         const val EXTRA_TASK = "task"
         const val EXTRA_ORIGIN = "origin"

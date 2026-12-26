@@ -2,8 +2,6 @@ package com.rajatnagpure.pcmplayerconverter.service
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -34,7 +32,6 @@ class ConversionEvents @Inject constructor() {
 
     /** True while a conversion or recording is in progress (used to hold back the promo banner). */
     val isBusy: Flow<Boolean> = running.map { it.isNotEmpty() }.distinctUntilChanged()
-    val runningTasks: StateFlow<Set<String>> = running.asStateFlow()
 
     fun results(origin: ConversionOrigin): Flow<ConversionResult> =
         pending.map { it[origin] }.filterNotNull().distinctUntilChanged()
