@@ -14,9 +14,14 @@ import android.text.TextUtils
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileOutputStream
-import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/**
+ * Chunk size for copying audio files. With Kotlin's default of 8 KB, a file in shared storage costs a
+ * round trip to the media provider for every 8 KB.
+ */
+const val COPY_BUFFER_BYTES = 256 * 1024
 
 @Singleton
 class LocalFileDataSource @Inject constructor(
@@ -77,7 +82,7 @@ class LocalFileDataSource @Inject constructor(
             val outputStream = FileOutputStream(file)
             inputStream.use { input ->
                 outputStream.use { output ->
-                    input.copyTo(output)
+                    input.copyTo(output, COPY_BUFFER_BYTES)
                 }
             }
             return file

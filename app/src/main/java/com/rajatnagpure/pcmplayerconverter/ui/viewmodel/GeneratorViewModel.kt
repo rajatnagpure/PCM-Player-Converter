@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsEvents
 import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsTracker
+import com.rajatnagpure.pcmplayerconverter.data.local.COPY_BUFFER_BYTES
 import com.rajatnagpure.pcmplayerconverter.data.local.LocalFileDataSource
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
 import com.rajatnagpure.pcmplayerconverter.domain.usecase.ConvertAudioToPcmUseCase
@@ -204,7 +205,7 @@ class GeneratorViewModel @Inject constructor(
                 try {
                     application.contentResolver.openOutputStream(outUri)?.use { output ->
                         java.io.FileInputStream(tempFile).use { input ->
-                            input.copyTo(output)
+                            input.copyTo(output, COPY_BUFFER_BYTES)
                         }
                     }
                     analytics.logEvent(

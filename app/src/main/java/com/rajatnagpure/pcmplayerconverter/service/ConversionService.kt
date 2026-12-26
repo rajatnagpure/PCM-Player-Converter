@@ -12,6 +12,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.IntentCompat
 import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsEvents
 import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsTracker
+import com.rajatnagpure.pcmplayerconverter.data.local.COPY_BUFFER_BYTES
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
 import com.rajatnagpure.pcmplayerconverter.domain.usecase.ConvertAudioToPcmUseCase
 import com.rajatnagpure.pcmplayerconverter.domain.usecase.ConvertPcmUseCase
@@ -102,7 +103,7 @@ class ConversionService : Service() {
                             ?: throw IllegalStateException("Could not open the selected file for writing")
                         stream.use { outputStream ->
                             java.io.FileInputStream(workingFile).use { inputStream ->
-                                inputStream.copyTo(outputStream)
+                                inputStream.copyTo(outputStream, COPY_BUFFER_BYTES)
                             }
                         }
                     }
