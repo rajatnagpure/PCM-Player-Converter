@@ -21,6 +21,8 @@ import com.rajatnagpure.pcmplayerconverter.service.ConversionService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +45,10 @@ class ConverterViewModel @Inject constructor(
     // Analytics bookkeeping (no PII): avoid double-logging the same import, time playback
     private var lastImportedUri: String? = null
     private var playbackStartedAt = 0L
+
+    // The file being copied in, so the same request isn't started twice and a newer one wins
+    private var importJob: Job? = null
+    private var importingUri: String? = null
 
     init {
         // Results are delivered through the in-process ConversionEvents bus and held until shown,
@@ -91,7 +97,11 @@ class ConverterViewModel @Inject constructor(
 
     fun onFileSelected(uri: Uri, source: String = AnalyticsEvents.SOURCE_PICKER) {
         android.util.Log.d("ConverterViewModel", "onFileSelected called with URI: $uri")
-        viewModelScope.launch {
+        // The screen and this ViewModel both react to the same shared file
+        if (importJob?.isActive == true && importingUri == uri.toString()) return
+        importJob?.cancel()
+        importingUri = uri.toString()
+        importJob = viewModelScope.launch {
             var file: File? = null
             try {
                 if ("content".equals(uri.scheme, ignoreCase = true)) {
@@ -99,10 +109,14 @@ class ConverterViewModel @Inject constructor(
                     try {
                         file = localFileDataSource.copyUriToCache(uri)
                         android.util.Log.d("ConverterViewModel", "Copied content URI to cache: ${file?.absolutePath}")
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         android.util.Log.w("ConverterViewModel", "copyUriToCache failed, will fallback to getFileFromUri", e)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.w("ConverterViewModel", "Error while attempting to copy URI to cache", e)
             }

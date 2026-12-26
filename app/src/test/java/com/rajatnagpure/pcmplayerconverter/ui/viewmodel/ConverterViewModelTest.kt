@@ -12,10 +12,12 @@ import com.rajatnagpure.pcmplayerconverter.service.ConversionResult
 import com.rajatnagpure.pcmplayerconverter.domain.usecase.ConvertPcmUseCase
 import com.rajatnagpure.pcmplayerconverter.domain.usecase.PlayAudioUseCase
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -171,6 +173,36 @@ class ConverterViewModelTest {
         assertEquals(1, imports.size)
         assertEquals("pcm", imports.single().params[AnalyticsEvents.P_FILE_EXT])
         assertTrue(imports.single().params.values.none { it.toString().contains("private") })
+    }
+
+    @Test
+    fun `a newer file wins over one that is still being copied`() = runTest {
+        viewModel = ConverterViewModel(convertPcmUseCase, playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
+        val slow = Uri.parse("content://test/slow.pcm")
+        val quick = Uri.parse("content://test/quick.pcm")
+        coEvery { localFileDataSource.copyUriToCache(slow) } coAnswers { delay(5_000); File("slow.pcm") }
+        coEvery { localFileDataSource.copyUriToCache(quick) } returns File("quick.pcm")
+
+        viewModel.onFileSelected(slow)
+        testDispatcher.scheduler.advanceTimeBy(100)
+        viewModel.onFileSelected(quick)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(File("quick.pcm"), viewModel.uiState.value.selectedFile)
+    }
+
+    @Test
+    fun `the same file is copied once when the screen and the ViewModel both ask for it`() = runTest {
+        viewModel = ConverterViewModel(convertPcmUseCase, playAudioUseCase, localFileDataSource, savedStateHandle, application, conversionEvents, analytics)
+        val uri = Uri.parse("content://test/shared.pcm")
+        coEvery { localFileDataSource.copyUriToCache(uri) } coAnswers { delay(50); File("shared.pcm") }
+
+        viewModel.onFileSelected(uri)
+        testDispatcher.scheduler.advanceTimeBy(10)
+        viewModel.onFileSelected(uri)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 1) { localFileDataSource.copyUriToCache(uri) }
     }
 
     @Test

@@ -20,6 +20,7 @@ import com.rajatnagpure.pcmplayerconverter.service.ConversionService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +44,10 @@ class GeneratorViewModel @Inject constructor(
     // Analytics bookkeeping (no PII)
     private var lastImportedUri: String? = null
     private var recordingStartedAt = 0L
+
+    // The file being copied in, so the same request isn't started twice and a newer one wins
+    private var importJob: Job? = null
+    private var importingUri: String? = null
 
     init {
         // Only results of jobs started from this screen
@@ -162,7 +167,11 @@ class GeneratorViewModel @Inject constructor(
 
     fun onFileSelectedForConversion(uri: Uri, source: String = AnalyticsEvents.SOURCE_PICKER) {
         android.util.Log.d("GeneratorViewModel", "onFileSelectedForConversion called with URI: $uri")
-        viewModelScope.launch {
+        // The screen and this ViewModel both react to the same shared file
+        if (importJob?.isActive == true && importingUri == uri.toString()) return
+        importJob?.cancel()
+        importingUri = uri.toString()
+        importJob = viewModelScope.launch {
             val file = localFileDataSource.getFileFromUri(uri)
             if (file != null) {
                 android.util.Log.d("GeneratorViewModel", "File loaded successfully: ${file.name}")

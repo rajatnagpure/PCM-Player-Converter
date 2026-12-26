@@ -16,6 +16,11 @@ import java.io.File
 import java.io.FileOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /**
  * Chunk size for copying audio files. With Kotlin's default of 8 KB, a file in shared storage costs a
@@ -27,9 +32,15 @@ const val COPY_BUFFER_BYTES = 256 * 1024
 class LocalFileDataSource @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-    // Ported logic from FileUtils.java to get usable File path or copy to cache
-    
-    fun getFileFromUri(uri: Uri): File? {
+    // Ported logic from FileUtils.java to get usable File path or copy to cache.
+    // Both public functions can copy a whole file, so they leave the caller's thread themselves.
+
+    suspend fun getFileFromUri(uri: Uri): File? = withContext(Dispatchers.IO) { findOrCopyToCache(uri) }
+
+    // Public helper to force copying a URI to app cache (useful when external path access is denied)
+    suspend fun copyUriToCache(uri: Uri): File? = withContext(Dispatchers.IO) { getFileFromCache(uri) }
+
+    private suspend fun findOrCopyToCache(uri: Uri): File? {
         // If this is a content URI, prefer copying to cache to avoid storage permission issues
         if ("content".equals(uri.scheme, ignoreCase = true)) {
             val cached = getFileFromCache(uri)
@@ -52,12 +63,7 @@ class LocalFileDataSource @Inject constructor(
         return getFileFromCache(uri)
     }
 
-    // Public helper to force copying a URI to app cache (useful when external path access is denied)
-    fun copyUriToCache(uri: Uri): File? {
-        return getFileFromCache(uri)
-    }
-
-    private fun getFileFromCache(uri: Uri): File? {
+    private suspend fun getFileFromCache(uri: Uri): File? {
         var name = "temp_audio_file"
         try {
             val returnCursor = context.contentResolver.query(uri, null, null, null, null)
@@ -77,17 +83,26 @@ class LocalFileDataSource @Inject constructor(
         }
         
         val file = File(context.cacheDir, name)
+        // The screen stays usable during the copy, so an earlier file with the same name may be playing
+        // or converting right now. Fill another file first and swap it in when it's complete.
+        var partial: File? = null
         try {
             val inputStream = context.contentResolver.openInputStream(uri) ?: return null
-            val outputStream = FileOutputStream(file)
+            partial = File.createTempFile("import", null, context.cacheDir)
+            val outputStream = FileOutputStream(partial)
             inputStream.use { input ->
                 outputStream.use { output ->
                     input.copyTo(output, COPY_BUFFER_BYTES)
                 }
             }
-            return file
+            currentCoroutineContext().ensureActive() // the user may have picked another file meanwhile
+            if (partial.renameTo(file)) return file
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             e.printStackTrace()
+        } finally {
+            partial?.delete() // does nothing once it has been swapped in
         }
         return null
     }
