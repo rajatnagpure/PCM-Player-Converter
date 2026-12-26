@@ -97,33 +97,10 @@ class MainActivity : ComponentActivity() {
 
             intentUri?.let { uri ->
                 Log.d(TAG, "Intent URI found: $uri")
-                
-                // Temporary debug toast for runtime feedback
-                android.widget.Toast.makeText(this, "File received: ${uri.lastPathSegment}", android.widget.Toast.LENGTH_SHORT).show()
-                
-                // Use android.net.Uri.encode to produce an encoded parameter compatible with NavController
+
                 val encodedUri = android.net.Uri.encode(uri.toString())
-                
-                val contentResolver = applicationContext.contentResolver
-                val mimeType = contentResolver.getType(uri) ?: intent?.type
-                Log.d(TAG, "MIME type: $mimeType")
-                
-                // Determine file type - prioritize file extension over MIME type
-                val uriString = uri.toString().lowercase()
-                val isPcm = uriString.endsWith(".pcm") || 
-                            mimeType?.contains("pcm", ignoreCase = true) == true
-
-                // Treat other audio types (wav, mp3, m4a, aac, etc.) as generator inputs
-                val audioExtensions = listOf(".wav", ".mp3", ".m4a", ".aac", ".flac", ".ogg", ".wma")
-                val isAudioExtension = audioExtensions.any { uriString.endsWith(it) }
-                val isAudioMime = mimeType?.startsWith("audio", ignoreCase = true) == true
-                val isAudio = !isPcm && (isAudioExtension || isAudioMime)
-
-                val route = when {
-                    isPcm -> "converter?uri=$encodedUri"
-                    isAudio -> "generator?uri=$encodedUri"
-                    else -> "generator?uri=$encodedUri" // default to generator for unknown files
-                }
+                val mimeType = applicationContext.contentResolver.getType(uri) ?: intent?.type
+                val route = resolveRouteForIntent(uri.toString(), mimeType, encodedUri)
 
                 analytics.logEvent(
                     AnalyticsEvents.EXTERNAL_FILE_OPEN,
@@ -133,7 +110,7 @@ class MainActivity : ComponentActivity() {
                         AnalyticsEvents.P_TARGET to route.substringBefore('?')
                     )
                 )
-                android.util.Log.d(TAG, "Generated intent route: $route")
+                Log.d(TAG, "Generated intent route: $route")
                 _intentRouteEvent.value = IntentRouteEvent(route)
             } ?: run {
                 Log.d(TAG, "No URI found in intent")
@@ -149,5 +126,11 @@ class MainActivity : ComponentActivity() {
     
     companion object {
         private const val TAG = "MainActivity"
+
+        internal fun resolveRouteForIntent(uriString: String, mimeType: String?, encodedUri: String): String {
+            val lower = uriString.lowercase()
+            val isPcm = lower.endsWith(".pcm") || mimeType?.contains("pcm", ignoreCase = true) == true
+            return if (isPcm) "converter?uri=$encodedUri" else "generator?uri=$encodedUri"
+        }
     }
 }
