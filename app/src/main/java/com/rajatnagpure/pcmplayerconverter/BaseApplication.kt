@@ -31,10 +31,21 @@ class BaseApplication : Application() {
         appScope.launch {
             delay(REMOTE_CONFIG_DELAY_MS)
             remoteConfigRepository.fetchAndActivate()
+            pruneOldCacheFiles()
+        }
+    }
+
+    private fun pruneOldCacheFiles() {
+        val cutoff = System.currentTimeMillis() - CACHE_MAX_AGE_MS
+        cacheDir.listFiles()?.forEach { file ->
+            if (file.isFile && file.lastModified() < cutoff) {
+                file.delete()
+            }
         }
     }
 
     private companion object {
         const val REMOTE_CONFIG_DELAY_MS = 3_000L
+        const val CACHE_MAX_AGE_MS = 24L * 60 * 60 * 1000
     }
 }
