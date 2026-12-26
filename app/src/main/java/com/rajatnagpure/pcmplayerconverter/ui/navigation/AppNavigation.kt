@@ -122,7 +122,6 @@ fun AppNavigation(
     val isPlaying by mainViewModel.isPlaying.collectAsState()
     val isPaused by mainViewModel.isPaused.collectAsState()
     val currentFile by mainViewModel.currentFile.collectAsState()
-    val progress by mainViewModel.progress.collectAsState()
     val promoVisible by promoViewModel.visible.collectAsState()
 
     // Re-check on every return to the app, e.g. from the Play Store after installing the game
@@ -383,6 +382,9 @@ fun AppNavigation(
                 
                 if (isPlayerVisible && currentFile != null) {
                     Dialog(onDismissRequest = { mainViewModel.dismissPlayer() }) {
+                        // Collect playback progress inside the dialog so buffer ticks do not
+                        // recompose the entire Scaffold and navigation host.
+                        val progress by mainViewModel.progress.collectAsState()
                         AudioPlayerSheet(
                             file = currentFile,
                             progress = progress,
