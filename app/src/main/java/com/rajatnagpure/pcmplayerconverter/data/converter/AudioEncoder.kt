@@ -67,29 +67,39 @@ class AudioEncoder @Inject constructor() {
         val bufferInfo = MediaCodec.BufferInfo()
         val fis = FileInputStream(pcmFile)
         val buffer = ByteArray(8192) // Process in chunks
+        val bytesPerFrame = 2 * config.channels // the encoders read 16-bit samples
+        var bytesQueued = 0L
         var inputDone = false
         var outputDone = false
         val timeoutUs = 10000L
 
         try {
             while (!outputDone) {
+                // Keep the encoder busy: hand it the next chunk whenever it has room, and wait only when
+                // it has neither room nor output. Waiting after every chunk left it idle most of the time.
+                var fedEncoder = false
                 if (!inputDone) {
-                    val inputBufferId = codec.dequeueInputBuffer(timeoutUs)
+                    val inputBufferId = codec.dequeueInputBuffer(0)
                     if (inputBufferId >= 0) {
+                        fedEncoder = true
                         val inputBuffer = codec.getInputBuffer(inputBufferId)
                         val read = fis.read(buffer)
+                        // Position in the audio, not the clock: the file's length must not depend on how
+                        // fast this phone converts.
+                        val presentationTimeUs = bytesQueued / bytesPerFrame * 1_000_000L / config.sampleRate
                         if (read == -1) {
-                            codec.queueInputBuffer(inputBufferId, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            codec.queueInputBuffer(inputBufferId, 0, 0, presentationTimeUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
                             inputBuffer?.clear()
                             inputBuffer?.put(buffer, 0, read)
-                            codec.queueInputBuffer(inputBufferId, 0, read, System.nanoTime() / 1000, 0)
+                            codec.queueInputBuffer(inputBufferId, 0, read, presentationTimeUs, 0)
+                            bytesQueued += read
                         }
                     }
                 }
 
-                var outputBufferId = codec.dequeueOutputBuffer(bufferInfo, timeoutUs)
+                var outputBufferId = codec.dequeueOutputBuffer(bufferInfo, if (fedEncoder) 0 else timeoutUs)
                 while (outputBufferId >= 0) {
                     if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
                         bufferInfo.size = 0
@@ -111,7 +121,7 @@ class AudioEncoder @Inject constructor() {
                         outputDone = true
                         break
                     }
-                    outputBufferId = codec.dequeueOutputBuffer(bufferInfo, timeoutUs)
+                    outputBufferId = codec.dequeueOutputBuffer(bufferInfo, 0)
                 }
 
                 if (outputBufferId == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
