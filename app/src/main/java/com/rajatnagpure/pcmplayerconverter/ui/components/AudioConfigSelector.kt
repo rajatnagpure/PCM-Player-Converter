@@ -39,6 +39,9 @@ fun AudioConfigSelector(
     var isCustomSampleRate by remember { 
         mutableStateOf(!SUPPORTED_SAMPLE_RATES.contains(config.sampleRate)) 
     }
+    var customRateText by remember(config.sampleRate) {
+        mutableStateOf(config.sampleRate.toString())
+    }
 
     Column {
         // Sample Rate Dropdown
@@ -49,8 +52,10 @@ fun AudioConfigSelector(
             onOptionSelected = { 
                 if (it == "Custom...") {
                     isCustomSampleRate = true
+                    customRateText = config.sampleRate.toString()
                 } else {
                     isCustomSampleRate = false
+                    customRateText = it
                     onConfigChange(config.copy(sampleRate = it.toInt()))
                 }
             }
@@ -66,13 +71,13 @@ fun AudioConfigSelector(
                     modifier = Modifier.padding(bottom = 4.dp, start = 4.dp)
                 )
                 BasicTextField(
-                    value = config.sampleRate.toString(),
+                    value = customRateText,
                     onValueChange = { newVal ->
-                        val filtered = newVal.filter { it.isDigit() }
-                        if (filtered.isNotEmpty()) {
-                            onConfigChange(config.copy(sampleRate = filtered.toInt()))
-                        } else {
-                            onConfigChange(config.copy(sampleRate = 0))
+                        val filtered = newVal.filter { it.isDigit() }.take(6)
+                        customRateText = filtered
+                        val parsed = filtered.toIntOrNull()
+                        if (parsed != null && parsed in 1..384000) {
+                            onConfigChange(config.copy(sampleRate = parsed))
                         }
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

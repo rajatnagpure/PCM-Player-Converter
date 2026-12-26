@@ -1,11 +1,11 @@
 package com.rajatnagpure.pcmplayerconverter.data.converter
 
+import com.rajatnagpure.pcmplayerconverter.data.local.COPY_BUFFER_BYTES
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
-import java.io.DataOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.io.IOException
+import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.inject.Inject
@@ -14,70 +14,59 @@ import javax.inject.Singleton
 @Singleton
 class PcmConverter @Inject constructor() {
 
+    /**
+     * Writes a WAV header followed by the PCM bytes unchanged. The samples are expected to be little
+     * endian already, which is what Android's AudioRecord produces and what WAV needs.
+     * The file is copied piece by piece, so a long recording never has to fit in memory.
+     */
     fun rawToWave(config: AudioConfig, rawFile: File, waveFile: File): File {
-        val rawData = rawFile.readBytes()
-        var output: DataOutputStream? = null
-        try {
-            output = DataOutputStream(FileOutputStream(waveFile))
-            // WAVE header
-            // see http://ccrma.stanford.edu/courses/422/projects/WaveFormat/
-            writeString(output, "RIFF") // chunk id
-            writeInt(output, 36 + rawData.size) // chunk size
-            writeString(output, "WAVE") // format
-            writeString(output, "fmt ") // subchunk 1 id
-            writeInt(output, 16) // subchunk 1 size
-            writeShort(output, 1.toShort()) // audio format (1 = PCM)
-            writeShort(output, config.channels.toShort()) // number of channels
-            writeInt(output, config.sampleRate) // sample rate
-            
-            val bitsPerSample = config.encoding.bitDepth
-            val byteRate = config.sampleRate * config.channels * bitsPerSample / 8
-            
-            writeInt(output, byteRate) // byte rate
-            writeShort(output, (config.channels * bitsPerSample / 8).toShort()) // block align
-            writeShort(output, bitsPerSample.toShort()) // bits per sample
-            writeString(output, "data") // subchunk 2 id
-            writeInt(output, rawData.size) // subchunk 2 size
-
-            // Audio data (conversion big endian -> little endian) if needed?
-            // Original code did this:
-            // short[] shorts = new short[rawData.length / 2];
-            // ByteBuffer.wrap(rawData).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(shorts);
-            // ByteBuffer bytes = ByteBuffer.allocate(shorts.length * 2);
-            // for (short s : shorts) { bytes.putShort(s); }
-            // output.write(fullyReadFileToBytes(rawFile));
-            
-            // The original logic seems partially redundant or confusing. 
-            // It reads bytes, converts to Little Endian shorts, then puts back to bytes, then writes the file content DIRECTLY.
-            // If the input PCM is already Little Endian (standard), we just write it.
-            // Android AudioRecord usually records in Little Endian (ENCODING_PCM_16BIT).
-            // Example original code: output.write(fullyReadFileToBytes(rawFile));
-            // It essentially ignored the ByteBuffer transformation it did above it?
-            // Yes, `shorts` and `bytes` were created but `output.write` used `fullyReadFileToBytes(rawFile)`.
-            // So I will just write the raw bytes.
-            
-            output.write(rawData)
-        } finally {
-            output?.close()
+        FileOutputStream(waveFile).use { output ->
+            rawToWaveStream(config, rawFile, output)
         }
         return waveFile
     }
 
-    private fun writeInt(output: DataOutputStream, value: Int) {
-        output.write(value)
-        output.write(value shr 8)
-        output.write(value shr 16)
-        output.write(value shr 24)
-    }
-
-    private fun writeShort(output: DataOutputStream, value: Short) {
-        output.write(value.toInt())
-        output.write(value.toInt() shr 8)
-    }
-
-    private fun writeString(output: DataOutputStream, value: String) {
-        for (i in 0 until value.length) {
-            output.write(value[i].code)
+    /** Streams a WAV header and raw PCM bytes directly to [output], avoiding a temp file copy. */
+    fun rawToWaveStream(config: AudioConfig, rawFile: File, output: OutputStream): Long {
+        require(config.sampleRate > 0) { "Sample rate must be positive" }
+        FileInputStream(rawFile).use { input ->
+            val dataSize = input.channel.size()
+            require(dataSize <= MAX_WAV_DATA_BYTES) { "PCM file exceeds 2 GB WAV limit" }
+            output.write(waveHeader(config, dataSize = dataSize.toInt()))
+            val copied = input.copyTo(output, COPY_BUFFER_BYTES)
+            return WAVE_HEADER_BYTES + copied
         }
+    }
+
+    // see http://ccrma.stanford.edu/courses/422/projects/WaveFormat/
+    private fun waveHeader(config: AudioConfig, dataSize: Int): ByteArray {
+        val bitsPerSample = config.encoding.bitDepth
+        val audioFormat: Short = if (config.encoding == com.rajatnagpure.pcmplayerconverter.domain.model.PcmEncoding.FLOAT_32) {
+            WAVE_FORMAT_IEEE_FLOAT
+        } else {
+            WAVE_FORMAT_PCM
+        }
+        return ByteBuffer.allocate(WAVE_HEADER_BYTES).order(ByteOrder.LITTLE_ENDIAN)
+            .put("RIFF".toByteArray(Charsets.US_ASCII)) // chunk id
+            .putInt(36 + dataSize) // chunk size
+            .put("WAVE".toByteArray(Charsets.US_ASCII)) // format
+            .put("fmt ".toByteArray(Charsets.US_ASCII)) // subchunk 1 id
+            .putInt(16) // subchunk 1 size
+            .putShort(audioFormat) // 1 = PCM, 3 = IEEE float
+            .putShort(config.channels.toShort()) // number of channels
+            .putInt(config.sampleRate) // sample rate
+            .putInt(config.sampleRate * config.channels * bitsPerSample / 8) // byte rate
+            .putShort((config.channels * bitsPerSample / 8).toShort()) // block align
+            .putShort(bitsPerSample.toShort()) // bits per sample
+            .put("data".toByteArray(Charsets.US_ASCII)) // subchunk 2 id
+            .putInt(dataSize) // subchunk 2 size
+            .array()
+    }
+
+    private companion object {
+        const val WAVE_HEADER_BYTES = 44
+        const val WAVE_FORMAT_PCM: Short = 1
+        const val WAVE_FORMAT_IEEE_FLOAT: Short = 3
+        const val MAX_WAV_DATA_BYTES = Int.MAX_VALUE - 36L
     }
 }

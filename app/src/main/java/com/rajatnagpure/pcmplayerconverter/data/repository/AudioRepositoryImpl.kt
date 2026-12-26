@@ -8,6 +8,7 @@ import com.rajatnagpure.pcmplayerconverter.data.converter.PcmConverter
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
 import com.rajatnagpure.pcmplayerconverter.domain.repository.AudioRepository
 import java.io.File
+import java.io.OutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,19 @@ class AudioRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun convertPcmToWavStream(pcmFile: File, output: OutputStream, config: AudioConfig): Result<Long> {
+        return withContext(Dispatchers.IO) {
+            try {
+                if (!pcmFile.exists()) {
+                    return@withContext Result.failure(Exception("PCM File not found"))
+                }
+                Result.success(pcmConverter.rawToWaveStream(config, pcmFile, output))
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
     override suspend fun convertAudioToPcm(inputFile: File, pcmFile: File): Result<File> {
         return withContext(Dispatchers.IO) {
             try {
@@ -51,6 +65,19 @@ class AudioRepositoryImpl @Inject constructor(
                 }
                 val resultFile = audioDecoder.decodeToPcm(inputFile, pcmFile)
                 Result.success(resultFile)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    override suspend fun convertAudioToPcmStream(inputFile: File, output: OutputStream): Result<Long> {
+        return withContext(Dispatchers.IO) {
+            try {
+                if (!inputFile.exists()) {
+                    return@withContext Result.failure(Exception("Input File not found"))
+                }
+                Result.success(audioDecoder.decodeToPcmStream(inputFile, output))
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -72,10 +99,6 @@ class AudioRepositoryImpl @Inject constructor(
     override suspend fun stopAudio() {
         pcmPlayer.stop()
     }
-
-    override fun isRecording(): Boolean = pcmRecorder.isRecording()
-
-    override fun isPlaying(): Boolean = pcmPlayer.isPlaying()
 
     override val amplitudeFlow: kotlinx.coroutines.flow.StateFlow<Float> = pcmRecorder.amplitudeFlow
 }

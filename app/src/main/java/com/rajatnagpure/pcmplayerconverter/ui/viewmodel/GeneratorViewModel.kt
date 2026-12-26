@@ -1,16 +1,16 @@
 package com.rajatnagpure.pcmplayerconverter.ui.viewmodel
-import com.rajatnagpure.pcmplayerconverter.ui.components.AppText as Text
 
 import android.net.Uri
 import android.os.Environment
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsEvents
 import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsTracker
+import com.rajatnagpure.pcmplayerconverter.data.local.COPY_BUFFER_BYTES
 import com.rajatnagpure.pcmplayerconverter.data.local.LocalFileDataSource
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
-import com.rajatnagpure.pcmplayerconverter.domain.usecase.ConvertAudioToPcmUseCase
 import com.rajatnagpure.pcmplayerconverter.domain.usecase.RecordAudioUseCase
 import com.rajatnagpure.pcmplayerconverter.service.ConversionEvents
 import com.rajatnagpure.pcmplayerconverter.service.ConversionOrigin
@@ -19,6 +19,7 @@ import com.rajatnagpure.pcmplayerconverter.service.ConversionService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,7 +28,6 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class GeneratorViewModel @Inject constructor(
     private val recordAudioUseCase: RecordAudioUseCase,
-    private val convertAudioToPcmUseCase: ConvertAudioToPcmUseCase,
     private val localFileDataSource: LocalFileDataSource,
     savedStateHandle: androidx.lifecycle.SavedStateHandle,
     private val application: android.app.Application,
@@ -42,6 +42,10 @@ class GeneratorViewModel @Inject constructor(
     // Analytics bookkeeping (no PII)
     private var lastImportedUri: String? = null
     private var recordingStartedAt = 0L
+
+    // The file being copied in, so the same request isn't started twice and a newer one wins
+    private var importJob: Job? = null
+    private var importingUri: String? = null
 
     init {
         // Only results of jobs started from this screen
@@ -161,7 +165,13 @@ class GeneratorViewModel @Inject constructor(
 
     fun onFileSelectedForConversion(uri: Uri, source: String = AnalyticsEvents.SOURCE_PICKER) {
         android.util.Log.d("GeneratorViewModel", "onFileSelectedForConversion called with URI: $uri")
-        viewModelScope.launch {
+        val uriKey = uri.toString()
+        // The screen and this ViewModel both react to the same shared file
+        if (importJob?.isActive == true && importingUri == uriKey) return
+        if (source == AnalyticsEvents.SOURCE_EXTERNAL && lastImportedUri == uriKey && _uiState.value.selectedFileToConvert != null) return
+        importJob?.cancel()
+        importingUri = uriKey
+        importJob = viewModelScope.launch {
             val file = localFileDataSource.getFileFromUri(uri)
             if (file != null) {
                 android.util.Log.d("GeneratorViewModel", "File loaded successfully: ${file.name}")
@@ -204,7 +214,7 @@ class GeneratorViewModel @Inject constructor(
                 try {
                     application.contentResolver.openOutputStream(outUri)?.use { output ->
                         java.io.FileInputStream(tempFile).use { input ->
-                            input.copyTo(output)
+                            input.copyTo(output, COPY_BUFFER_BYTES)
                         }
                     }
                     analytics.logEvent(
@@ -237,10 +247,14 @@ class GeneratorViewModel @Inject constructor(
                 putExtra(ConversionService.EXTRA_JOB_ID, System.currentTimeMillis())
             }
 
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                application.startForegroundService(intent)
-            } else {
-                application.startService(intent)
+            try {
+                ContextCompat.startForegroundService(application, intent)
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isConverting = false,
+                    errorMessage = "Could not start conversion: ${e.message}"
+                )
+                analytics.recordNonFatal(e, mapOf("feature" to "start_audio_to_pcm"))
             }
         }
     }
@@ -256,9 +270,12 @@ class GeneratorViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(showSaveDialog = false, tempRecordedFile = null)
     }
 
-    // New helper to let UI clear status messages after showing toast once
     fun clearStatusMessage() {
         _uiState.value = _uiState.value.copy(statusMessage = null)
+    }
+
+    fun clearErrorMessage() {
+        _uiState.value = _uiState.value.copy(errorMessage = null)
     }
 }
 

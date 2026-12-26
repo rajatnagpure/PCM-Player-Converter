@@ -3,10 +3,12 @@ package com.rajatnagpure.pcmplayerconverter.data.converter
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import com.rajatnagpure.pcmplayerconverter.data.local.COPY_BUFFER_BYTES
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.nio.ByteBuffer
+import java.io.OutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -14,9 +16,20 @@ import javax.inject.Singleton
 class AudioDecoder @Inject constructor() {
 
     fun decodeToPcm(inputFile: File, outputFile: File): File {
+        FileOutputStream(outputFile).use { output ->
+            decodeToPcmStream(inputFile, output)
+        }
+        return outputFile
+    }
+
+    /**
+     * Decodes [inputFile] to raw PCM and streams it directly to [output], avoiding an extra temp
+     * file copy on large recordings. Returns total PCM bytes written.
+     */
+    fun decodeToPcmStream(inputFile: File, output: OutputStream): Long {
         // Quick path for WAV files: WAV often already contains PCM data in a "data" chunk.
         if (inputFile.name.lowercase().endsWith(".wav") || looksLikeWav(inputFile)) {
-            return extractPcmFromWav(inputFile, outputFile)
+            return extractPcmFromWav(inputFile, output)
         }
 
         // Fallback for compressed formats: use MediaExtractor + MediaCodec pipeline
@@ -55,7 +68,9 @@ class AudioDecoder @Inject constructor() {
         codec.start()
 
         val bufferInfo = MediaCodec.BufferInfo()
-        val outputStream = FileOutputStream(outputFile)
+        val bufferedOut = BufferedOutputStream(output, COPY_BUFFER_BYTES)
+        var chunk = ByteArray(16 * 1024)
+        var totalWritten = 0L
         var sawInputEOS = false
         var sawOutputEOS = false
         val timeoutUs = 5000L
@@ -78,23 +93,30 @@ class AudioDecoder @Inject constructor() {
                     }
                 }
 
-                val outputBufferId = codec.dequeueOutputBuffer(bufferInfo, timeoutUs)
-                if (outputBufferId >= 0) {
+                var outputBufferId = codec.dequeueOutputBuffer(bufferInfo, timeoutUs)
+                while (outputBufferId >= 0) {
                     if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
                         sawOutputEOS = true
                     }
                     if (bufferInfo.size > 0) {
                         val outputBuffer = codec.getOutputBuffer(outputBufferId)
                         if (outputBuffer != null) {
-                            val chunk = ByteArray(bufferInfo.size)
-                            outputBuffer.get(chunk)
-                            outputBuffer.clear()
-                            outputStream.write(chunk)
+                            outputBuffer.position(bufferInfo.offset)
+                            outputBuffer.limit(bufferInfo.offset + bufferInfo.size)
+                            if (chunk.size < bufferInfo.size) {
+                                chunk = ByteArray(bufferInfo.size)
+                            }
+                            outputBuffer.get(chunk, 0, bufferInfo.size)
+                            bufferedOut.write(chunk, 0, bufferInfo.size)
+                            totalWritten += bufferInfo.size
                         }
                     }
                     codec.releaseOutputBuffer(outputBufferId, false)
+                    if (sawOutputEOS) break
+                    outputBufferId = codec.dequeueOutputBuffer(bufferInfo, 0)
                 }
             }
+            bufferedOut.flush()
         } catch (e: Exception) {
             throw Exception("Decoding failed: ${e.message}", e)
         } finally {
@@ -103,9 +125,8 @@ class AudioDecoder @Inject constructor() {
                 codec.release()
             } catch (ignore: Exception) {}
             extractor.release()
-            try { outputStream.close() } catch (ignore: Exception) {}
         }
-        return outputFile
+        return totalWritten
     }
 
     private fun looksLikeWav(file: File): Boolean {
@@ -123,12 +144,10 @@ class AudioDecoder @Inject constructor() {
         }
     }
 
-    private fun extractPcmFromWav(inputFile: File, outputFile: File): File {
+    private fun extractPcmFromWav(inputFile: File, output: OutputStream): Long {
         var fis: FileInputStream? = null
-        var fos: FileOutputStream? = null
         try {
             fis = FileInputStream(inputFile)
-            fos = FileOutputStream(outputFile)
 
             // Read RIFF header (12 bytes)
             val header12 = ByteArray(12)
@@ -171,22 +190,23 @@ class AudioDecoder @Inject constructor() {
             }
 
             // Copy raw PCM bytes from current position up to dataSize
-            val buffer = ByteArray(16 * 1024)
+            val buffer = ByteArray(COPY_BUFFER_BYTES)
             var remaining = dataSize
+            var totalWritten = 0L
             while (remaining > 0) {
                 val toRead = if (remaining > buffer.size) buffer.size else remaining.toInt()
                 val readBytes = fis.read(buffer, 0, toRead)
                 if (readBytes <= 0) break
-                fos.write(buffer, 0, readBytes)
+                output.write(buffer, 0, readBytes)
                 remaining -= readBytes
+                totalWritten += readBytes
             }
 
-            return outputFile
+            return totalWritten
         } catch (e: Exception) {
             throw Exception("Failed to extract PCM from WAV: ${e.message}", e)
         } finally {
             try { fis?.close() } catch (ignore: Exception) {}
-            try { fos?.close() } catch (ignore: Exception) {}
         }
     }
 

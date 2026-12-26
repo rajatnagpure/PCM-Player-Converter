@@ -3,7 +3,6 @@ package com.rajatnagpure.pcmplayerconverter.util
 import android.content.Context
 import android.view.HapticFeedbackConstants
 import android.view.View
-import androidx.compose.runtime.compositionLocalOf
 import androidx.core.content.edit
 
 private const val PREFS_NAME = "pcm_settings"
@@ -30,6 +29,3 @@ object HapticsManager {
         if (_enabled) view.performHapticFeedback(constant)
     }
 }
-
-/** CompositionLocal so any composable can call LocalHapticsManager.current.perform(view) */
-val LocalHapticsManager = compositionLocalOf { HapticsManager }

@@ -14,11 +14,13 @@ import com.rajatnagpure.pcmplayerconverter.service.ConversionEvents
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Drives the dismissable "Try Color Shift" banner. Capping rules live in [PromoCapPolicy]. */
 @HiltViewModel
@@ -48,12 +50,14 @@ class PromoViewModel @Inject constructor(
     }
 
     private suspend fun evaluate() {
-        val eligible = PromoCapPolicy.shouldShow(
-            state = promoRepository.state(),
-            config = remoteConfigRepository.promoConfig(),
-            nowMs = clock(),
-            isTargetInstalled = isInstalled(AppConfig.FLOODFILL_PACKAGE)
-        )
+        val eligible = withContext(Dispatchers.IO) {
+            PromoCapPolicy.shouldShow(
+                state = promoRepository.state(),
+                config = remoteConfigRepository.promoConfig(),
+                nowMs = clock(),
+                isTargetInstalled = isInstalled(AppConfig.FLOODFILL_PACKAGE)
+            )
+        }
         if (!eligible) {
             _visible.value = false
             return

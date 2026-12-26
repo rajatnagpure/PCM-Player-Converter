@@ -33,10 +33,8 @@ class PcmPlayer @Inject constructor() {
     private val _lastConfig = kotlinx.coroutines.flow.MutableStateFlow<AudioConfig?>(null)
     val lastConfig: kotlinx.coroutines.flow.StateFlow<AudioConfig?> = _lastConfig
 
+    @Volatile
     private var seekRequested: Float? = null
-    
-    // Backwards compatibility for now (though we should migrate usages)
-    private var isPlayingVar = false
 
     suspend fun play(file: File, config: AudioConfig) {
         withContext(Dispatchers.IO) {
@@ -120,7 +118,6 @@ class PcmPlayer @Inject constructor() {
             _isPaused.value = false
             _currentFile.value = file
             _lastConfig.value = config
-            isPlayingVar = true
 
             val totalBytes = file.length()
             val inputStream = FileInputStream(file)
@@ -177,21 +174,18 @@ class PcmPlayer @Inject constructor() {
     fun pause() {
         if (_isPlaying.value) {
             _isPaused.value = true
-            isPlayingVar = false
         }
     }
 
     fun resume() {
         if (_isPlaying.value) {
             _isPaused.value = false
-            isPlayingVar = true
         }
     }
 
     fun stop() {
         _isPlaying.value = false
         _isPaused.value = false
-        isPlayingVar = false
         try {
             audioTrack?.stop()
             audioTrack?.release()
@@ -200,8 +194,6 @@ class PcmPlayer @Inject constructor() {
         }
         audioTrack = null
     }
-    
-    fun isPlaying() = isPlayingVar
 
     fun seekTo(progress: Float) {
         seekRequested = progress.coerceIn(0f, 1f)
