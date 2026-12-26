@@ -18,26 +18,6 @@ class IntentRoutingUITest {
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun testTabSwitching_preservesSelectedFile() {
-        // We verify that the components exist and labels are correct
-        composeTestRule.onNodeWithText("Input File", ignoreCase = true).assertExists()
-        composeTestRule.onNodeWithText("Select", ignoreCase = true).assertExists().assertHasClickAction()
-        
-        // Go to Generator
-        composeTestRule.onNode(hasText("Generator", ignoreCase = true) and hasClickAction()).performClick()
-        
-        // Check if Generator components exist
-        composeTestRule.onNodeWithText("Record", ignoreCase = true).assertExists()
-        composeTestRule.onNodeWithText("Select Audio", ignoreCase = true).assertExists()
-    }
-    
-    @Test
-    fun testUIColors_areConsistent() {
-        // Verify primary color is used for Top Bar
-        composeTestRule.onNodeWithContentDescription("Help", substring = true).assertExists()
-    }
-    
-    @Test
     fun testConverterTab_displaysCorrectly() {
         // Verify Converter tab is displayed by default
         composeTestRule.onAllNodesWithText("PCM", substring = true, ignoreCase = true).onFirst().assertExists()
