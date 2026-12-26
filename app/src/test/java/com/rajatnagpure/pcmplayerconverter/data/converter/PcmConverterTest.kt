@@ -65,9 +65,15 @@ class PcmConverterTest {
         fun int(v: Int) = byteArrayOf(v.toByte(), (v shr 8).toByte(), (v shr 16).toByte(), (v shr 24).toByte())
         fun short(v: Int) = byteArrayOf(v.toByte(), (v shr 8).toByte())
         val header = "RIFF".toByteArray() + int(36 + content.size) + "WAVEfmt ".toByteArray() + int(16) +
-            short(1) + short(1) + int(48000) + int(48000 * 4) + short(4) + short(32) + "data".toByteArray() + int(content.size)
+            short(3) + short(1) + int(48000) + int(48000 * 4) + short(4) + short(32) + "data".toByteArray() + int(content.size)
         assertArrayEquals(header, wav.copyOfRange(0, 44))
         assertArrayEquals(content, wav.copyOfRange(44, wav.size))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rawToWave rejects non-positive sample rate`() {
+        val rawFile = tempFolder.newFile("bad_rate.pcm").apply { writeBytes(ByteArray(16)) }
+        converter.rawToWave(AudioConfig(sampleRate = 0), rawFile, tempFolder.newFile("out.wav"))
     }
 
     @Test
