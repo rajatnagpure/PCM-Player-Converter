@@ -5,6 +5,7 @@ import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.inject.Inject
@@ -19,13 +20,20 @@ class PcmConverter @Inject constructor() {
      * The file is copied piece by piece, so a long recording never has to fit in memory.
      */
     fun rawToWave(config: AudioConfig, rawFile: File, waveFile: File): File {
-        FileInputStream(rawFile).use { input ->
-            FileOutputStream(waveFile).use { output ->
-                output.write(waveHeader(config, dataSize = input.channel.size().toInt()))
-                input.copyTo(output, COPY_BUFFER_BYTES)
-            }
+        FileOutputStream(waveFile).use { output ->
+            rawToWaveStream(config, rawFile, output)
         }
         return waveFile
+    }
+
+    /** Streams a WAV header and raw PCM bytes directly to [output], avoiding a temp file copy. */
+    fun rawToWaveStream(config: AudioConfig, rawFile: File, output: OutputStream): Long {
+        FileInputStream(rawFile).use { input ->
+            val dataSize = input.channel.size()
+            output.write(waveHeader(config, dataSize = dataSize.toInt()))
+            val copied = input.copyTo(output, COPY_BUFFER_BYTES)
+            return WAVE_HEADER_BYTES + copied
+        }
     }
 
     // see http://ccrma.stanford.edu/courses/422/projects/WaveFormat/

@@ -65,4 +65,20 @@ class AudioDecoderWavTest {
         inFile.delete()
         outFile.delete()
     }
+
+    @Test
+    fun `decodeToPcm stream extracts identical PCM bytes and returns length`() {
+        val tempDir = System.getProperty("java.io.tmpdir")
+        val inFile = File.createTempFile("test-wav-stream", ".wav", File(tempDir))
+        val pcm = ByteArray(4096) { i -> ((i * 13) and 0xff).toByte() }
+        createMinimalWav(inFile, pcm)
+
+        val decoder = AudioDecoder()
+        val out = java.io.ByteArrayOutputStream()
+        val written = decoder.decodeToPcmStream(inFile, out)
+
+        assertEquals(pcm.size.toLong(), written)
+        assertArrayEquals(pcm, out.toByteArray())
+        inFile.delete()
+    }
 }

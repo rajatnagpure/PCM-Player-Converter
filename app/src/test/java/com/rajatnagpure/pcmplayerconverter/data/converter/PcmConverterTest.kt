@@ -69,4 +69,19 @@ class PcmConverterTest {
         assertArrayEquals(header, wav.copyOfRange(0, 44))
         assertArrayEquals(content, wav.copyOfRange(44, wav.size))
     }
+
+    @Test
+    fun `rawToWave stream writes identical bytes and returns total length`() {
+        val rawFile = tempFolder.newFile("stream.pcm")
+        val content = ByteArray(1024) { (it * 17).toByte() }
+        rawFile.writeBytes(content)
+        val config = AudioConfig(sampleRate = 44100, channels = 2, encoding = PcmEncoding.BIT_16)
+
+        val expected = converter.rawToWave(config, rawFile, tempFolder.newFile("expected.wav")).readBytes()
+        val out = java.io.ByteArrayOutputStream()
+        val written = converter.rawToWaveStream(config, rawFile, out)
+
+        assertEquals(expected.size.toLong(), written)
+        assertArrayEquals(expected, out.toByteArray())
+    }
 }

@@ -14,6 +14,7 @@ import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsEvents
 import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsTracker
 import com.rajatnagpure.pcmplayerconverter.data.local.COPY_BUFFER_BYTES
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
+import com.rajatnagpure.pcmplayerconverter.domain.model.AudioOutputFormat
 import com.rajatnagpure.pcmplayerconverter.domain.usecase.ConvertAudioToPcmUseCase
 import com.rajatnagpure.pcmplayerconverter.domain.usecase.ConvertPcmUseCase
 import dagger.hilt.android.AndroidEntryPoint
@@ -72,40 +73,55 @@ class ConversionService : Service() {
                 var tempFile: File? = null
                 var stage = "convert"
                 try {
-                    // unexpected but possible: use provided outFile or create a temp one
-                    val workingFile = if (outFile != null) {
-                        outFile
-                    } else {
-                        // Create a temp file in cache for the conversion process
-                        tempFile = File(cacheDir, "temp_conversion_${System.currentTimeMillis()}")
-                        tempFile
-                    }
-
-                    val result = if (task == TASK_AUDIO_TO_PCM) {
-                        // convert from input audio to PCM
-                        convertAudioToPcmUseCase(inFile, workingFile)
-                    } else {
-                        // default: convert pcm to requested format
-                        if (config != null) {
-                            convertPcmUseCase(inFile, workingFile, config)
-                        } else {
-                            throw IllegalArgumentException("Missing config for PCM conversion")
-                        }
-                    }
-                    result.getOrThrow()
-                    val outputBytes = workingFile.length()
-
-                    // If we used a temp file and have a target URI, copy the result there
-                    stage = "copy_out"
                     val outUri = outUriString?.let { Uri.parse(it) }
-                    if (outUri != null && tempFile != null && workingFile.exists()) {
-                        val stream = contentResolver.openOutputStream(outUri)
+                    val canStreamDirect = outFile == null && outUri != null && (
+                        task == TASK_AUDIO_TO_PCM || config?.outputFormat == AudioOutputFormat.WAV
+                    )
+                    val outputBytes: Long = if (canStreamDirect) {
+                        // Sequential formats (WAV and raw PCM) stream straight to the chosen URI,
+                        // avoiding a full temp copy in cacheDir and halving disk writes.
+                        val stream = contentResolver.openOutputStream(outUri!!)
                             ?: throw IllegalStateException("Could not open the selected file for writing")
                         stream.use { outputStream ->
-                            java.io.FileInputStream(workingFile).use { inputStream ->
-                                inputStream.copyTo(outputStream, COPY_BUFFER_BYTES)
+                            val result = if (task == TASK_AUDIO_TO_PCM) {
+                                convertAudioToPcmUseCase(inFile, outputStream)
+                            } else {
+                                convertPcmUseCase.toWavStream(inFile, outputStream, config!!)
+                            }
+                            result.getOrThrow()
+                        }
+                    } else {
+                        // MediaMuxer (M4A/FLAC) needs a seekable file, or legacy outFile was supplied.
+                        val workingFile = if (outFile != null) {
+                            outFile
+                        } else {
+                            tempFile = File(cacheDir, "temp_conversion_${System.currentTimeMillis()}")
+                            tempFile
+                        }
+
+                        val result = if (task == TASK_AUDIO_TO_PCM) {
+                            convertAudioToPcmUseCase(inFile, workingFile)
+                        } else {
+                            if (config != null) {
+                                convertPcmUseCase(inFile, workingFile, config)
+                            } else {
+                                throw IllegalArgumentException("Missing config for PCM conversion")
                             }
                         }
+                        result.getOrThrow()
+                        val bytes = workingFile.length()
+
+                        stage = "copy_out"
+                        if (outUri != null && tempFile != null && workingFile.exists()) {
+                            val stream = contentResolver.openOutputStream(outUri)
+                                ?: throw IllegalStateException("Could not open the selected file for writing")
+                            stream.use { outputStream ->
+                                java.io.FileInputStream(workingFile).use { inputStream ->
+                                    inputStream.copyTo(outputStream, COPY_BUFFER_BYTES)
+                                }
+                            }
+                        }
+                        bytes
                     }
 
                     val outputName = outUri?.let { displayNameOf(it) } ?: outFile?.name
