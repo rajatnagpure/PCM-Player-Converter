@@ -17,6 +17,7 @@ import javax.inject.Singleton
 class PcmRecorder @Inject constructor() {
 
     private var recorder: AudioRecord? = null
+    @Volatile
     private var isRecording = false
     
     private val _amplitude = kotlinx.coroutines.flow.MutableStateFlow(0f)
@@ -63,17 +64,7 @@ class PcmRecorder @Inject constructor() {
                     val read = recorder?.read(buffer, 0, buffer.size) ?: 0
                     if (read > 0) {
                         outputStream.write(buffer, 0, read)
-                        
-                        // Calculate amplitude for visualization (16-bit PCM assumption for now)
-                        var max = 0
-                        for (i in 0 until read step 2) {
-                            if (i + 1 < read) {
-                                val sample = (buffer[i+1].toInt() shl 8) or (buffer[i].toInt() and 0xFF)
-                                val absSample = Math.abs(sample)
-                                if (absSample > max) max = absSample
-                            }
-                        }
-                        _amplitude.value = max.toFloat() / 32768f
+                        _amplitude.value = peakAmplitude(buffer, read, config.encoding)
                     } else if (read < 0) {
                         android.util.Log.e("PcmRecorder", "AudioRecord read error: $read")
                         if (read == AudioRecord.ERROR_INVALID_OPERATION || read == AudioRecord.ERROR_BAD_VALUE) {
@@ -101,5 +92,41 @@ class PcmRecorder @Inject constructor() {
         _amplitude.value = 0f
     }
 
-    fun isRecording() = isRecording
+    internal companion object {
+        fun peakAmplitude(buffer: ByteArray, read: Int, encoding: PcmEncoding): Float = when (encoding) {
+            PcmEncoding.BIT_8 -> {
+                var max = 0
+                for (i in 0 until read) {
+                    val v = kotlin.math.abs((buffer[i].toInt() and 0xFF) - 128)
+                    if (v > max) max = v
+                }
+                (max / 128f).coerceIn(0f, 1f)
+            }
+            PcmEncoding.BIT_16 -> {
+                var max = 0
+                var i = 0
+                while (i + 1 < read) {
+                    val sample = (buffer[i + 1].toInt() shl 8) or (buffer[i].toInt() and 0xFF)
+                    val v = kotlin.math.abs(sample)
+                    if (v > max) max = v
+                    i += 2
+                }
+                (max / 32768f).coerceIn(0f, 1f)
+            }
+            PcmEncoding.FLOAT_32 -> {
+                var max = 0f
+                var i = 0
+                while (i + 3 < read) {
+                    val bits = (buffer[i].toInt() and 0xFF) or
+                        ((buffer[i + 1].toInt() and 0xFF) shl 8) or
+                        ((buffer[i + 2].toInt() and 0xFF) shl 16) or
+                        ((buffer[i + 3].toInt() and 0xFF) shl 24)
+                    val v = kotlin.math.abs(Float.fromBits(bits))
+                    if (v.isFinite() && v > max) max = v
+                    i += 4
+                }
+                max.coerceIn(0f, 1f)
+            }
+        }
+    }
 }
