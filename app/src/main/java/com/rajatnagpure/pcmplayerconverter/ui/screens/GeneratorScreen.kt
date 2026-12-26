@@ -43,6 +43,7 @@ import com.rajatnagpure.pcmplayerconverter.ui.components.AudioConfigSelector
 import com.rajatnagpure.pcmplayerconverter.ui.viewmodel.GeneratorViewModel
 import com.rajatnagpure.pcmplayerconverter.ui.theme.GradientStart
 import com.rajatnagpure.pcmplayerconverter.ui.theme.GradientEnd
+import kotlinx.coroutines.flow.collectLatest
 
 @Composable
 fun GeneratorScreen(
@@ -52,6 +53,17 @@ fun GeneratorScreen(
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
     val context = LocalContext.current
+
+    // AppNavigation writes shared/viewed URIs to backStackEntry.savedStateHandle on launchSingleTop.
+    LaunchedEffect(backStackEntry) {
+        backStackEntry.savedStateHandle.getStateFlow("uri", "{uri}").collectLatest { uriArg ->
+            if (!uriArg.isNullOrBlank() && uriArg != "{uri}" && uriArg != "null") {
+                runCatching { android.net.Uri.parse(uriArg) }
+                    .onSuccess { viewModel.onFileSelectedForConversion(it, AnalyticsEvents.SOURCE_EXTERNAL) }
+                    .onFailure { android.util.Log.e("GeneratorScreen", "Error parsing savedStateHandle uri", it) }
+            }
+        }
+    }
 
     LaunchedEffect(uiState.statusMessage) {
         uiState.statusMessage?.let {

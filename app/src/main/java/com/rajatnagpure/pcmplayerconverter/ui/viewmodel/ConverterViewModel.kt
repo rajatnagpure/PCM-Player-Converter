@@ -93,10 +93,12 @@ class ConverterViewModel @Inject constructor(
 
     fun onFileSelected(uri: Uri, source: String = AnalyticsEvents.SOURCE_PICKER) {
         android.util.Log.d("ConverterViewModel", "onFileSelected called with URI: $uri")
+        val uriKey = uri.toString()
         // The screen and this ViewModel both react to the same shared file
-        if (importJob?.isActive == true && importingUri == uri.toString()) return
+        if (importJob?.isActive == true && importingUri == uriKey) return
+        if (source == AnalyticsEvents.SOURCE_EXTERNAL && lastImportedUri == uriKey && _uiState.value.selectedFile != null) return
         importJob?.cancel()
-        importingUri = uri.toString()
+        importingUri = uriKey
         importJob = viewModelScope.launch {
             val file = localFileDataSource.getFileFromUri(uri)
 

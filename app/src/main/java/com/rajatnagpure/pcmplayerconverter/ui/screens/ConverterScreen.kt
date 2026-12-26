@@ -39,6 +39,7 @@ import com.rajatnagpure.pcmplayerconverter.ui.components.NeuCard
 import com.rajatnagpure.pcmplayerconverter.ui.components.AudioConfigSelector
 import com.rajatnagpure.pcmplayerconverter.ui.viewmodel.ConverterViewModel
 import com.rajatnagpure.pcmplayerconverter.ui.theme.GradientEnd
+import kotlinx.coroutines.flow.collectLatest
 
 @Composable
 fun ConverterScreen(
@@ -48,6 +49,18 @@ fun ConverterScreen(
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
     val context = LocalContext.current
+
+    // AppNavigation writes shared/viewed URIs to backStackEntry.savedStateHandle when reusing the
+    // existing start destination (launchSingleTop), which is distinct from the ViewModel's handle.
+    LaunchedEffect(backStackEntry) {
+        backStackEntry.savedStateHandle.getStateFlow("uri", "{uri}").collectLatest { uriArg ->
+            if (!uriArg.isNullOrBlank() && uriArg != "{uri}" && uriArg != "null") {
+                runCatching { Uri.parse(uriArg) }
+                    .onSuccess { viewModel.onFileSelected(it, AnalyticsEvents.SOURCE_EXTERNAL) }
+                    .onFailure { android.util.Log.e("ConverterScreen", "Error parsing savedStateHandle uri", it) }
+            }
+        }
+    }
 
     // One-shot toast + bring the result into view, so completion is never missed below the fold
     LaunchedEffect(uiState.toastMessage) {
