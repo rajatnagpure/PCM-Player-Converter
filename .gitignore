@@ -20,3 +20,6 @@ local.properties
 # Saved build logs
 /build_log*.txt
 /build_output.txt
+
+# Built release binaries
+app/release/
