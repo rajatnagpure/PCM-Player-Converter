@@ -16,3 +16,7 @@ local.properties
 
 # Firebase config (per-developer, see docs/FIREBASE_SETUP.md)
 /app/google-services.json
+
+# Saved build logs
+/build_log*.txt
+/build_output.txt
