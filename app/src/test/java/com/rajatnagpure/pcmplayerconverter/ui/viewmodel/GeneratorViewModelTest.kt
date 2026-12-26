@@ -40,7 +40,6 @@ class GeneratorViewModelTest {
         every { recordUseCase.amplitudeFlow } returns kotlinx.coroutines.flow.MutableStateFlow(0f)
         coEvery { recordUseCase.start(any(), any()) } returns Unit
         coEvery { recordUseCase.stop() } returns Unit
-        every { recordUseCase.isRecording() } returns false
 
         val convertUseCase = mockk<ConvertAudioToPcmUseCase>(relaxed = true)
         val localData = mockk<LocalFileDataSource>(relaxed = true)
@@ -65,7 +64,6 @@ class GeneratorViewModelTest {
         every { recordUseCase.amplitudeFlow } returns kotlinx.coroutines.flow.MutableStateFlow(0f)
         coEvery { recordUseCase.start(any(), any()) } returns Unit
         coEvery { recordUseCase.stop() } returns Unit
-        every { recordUseCase.isRecording() } returns false
 
         val convertUseCase = mockk<ConvertAudioToPcmUseCase>(relaxed = true)
         val localData = mockk<LocalFileDataSource>(relaxed = true)

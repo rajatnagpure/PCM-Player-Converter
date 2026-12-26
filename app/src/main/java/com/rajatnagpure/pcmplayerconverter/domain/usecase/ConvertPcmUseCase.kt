@@ -40,8 +40,6 @@ class RecordAudioUseCase @Inject constructor(
     suspend fun stop() {
         repository.stopRecording()
     }
-    
-    fun isRecording() = repository.isRecording()
 
     val amplitudeFlow = repository.amplitudeFlow
 }
@@ -56,6 +54,4 @@ class PlayAudioUseCase @Inject constructor(
     suspend fun stop() {
         repository.stopAudio()
     }
-    
-    fun isPlaying() = repository.isPlaying()
 }

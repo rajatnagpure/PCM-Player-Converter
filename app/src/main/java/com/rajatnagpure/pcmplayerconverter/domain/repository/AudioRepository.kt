@@ -13,7 +13,5 @@ interface AudioRepository {
     suspend fun stopRecording()
     suspend fun playAudio(file: File, config: AudioConfig) // For raw PCM
     suspend fun stopAudio()
-    fun isRecording(): Boolean
-    fun isPlaying(): Boolean
     val amplitudeFlow: kotlinx.coroutines.flow.StateFlow<Float>
 }

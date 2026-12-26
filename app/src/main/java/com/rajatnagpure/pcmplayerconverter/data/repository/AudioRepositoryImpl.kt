@@ -100,9 +100,5 @@ class AudioRepositoryImpl @Inject constructor(
         pcmPlayer.stop()
     }
 
-    override fun isRecording(): Boolean = pcmRecorder.isRecording()
-
-    override fun isPlaying(): Boolean = pcmPlayer.isPlaying()
-
     override val amplitudeFlow: kotlinx.coroutines.flow.StateFlow<Float> = pcmRecorder.amplitudeFlow
 }
