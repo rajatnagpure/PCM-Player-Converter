@@ -2,7 +2,11 @@ package com.rajatnagpure.pcmplayerconverter.data.local
 
 import android.content.ContentResolver
 import android.content.Context
+import android.database.MatrixCursor
 import android.net.Uri
+import android.provider.OpenableColumns
+import com.rajatnagpure.pcmplayerconverter.domain.file.FileKind
+import com.rajatnagpure.pcmplayerconverter.domain.file.FileLook
 import io.mockk.every
 import io.mockk.mockk
 import java.io.File
@@ -16,6 +20,8 @@ import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -57,6 +63,7 @@ class LocalFileDataSourceTest {
         // Mock cursor for display name
         every { contentResolver.query(uri, any(), any(), any(), any()) } returns cursor
         every { cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME) } returns 0
+        every { cursor.getColumnIndex(android.provider.OpenableColumns.SIZE) } returns -1
         every { cursor.moveToFirst() } returns true
         every { cursor.getString(0) } returns "test.pcm"
         every { cursor.close() } returns Unit
@@ -69,6 +76,66 @@ class LocalFileDataSourceTest {
         // Assert
         assertNotNull(result)
         assertEquals(content.size.toLong(), result?.length())
+    }
+
+    /** An app that has one file, and tells its name, size and type. */
+    private fun provide(uri: Uri, name: String?, content: ByteArray, type: String? = null) {
+        every { context.contentResolver } returns contentResolver
+        every { context.cacheDir } returns tempFolder.root
+        every { contentResolver.getType(uri) } returns type
+        every { contentResolver.openInputStream(uri) } answers { content.inputStream() }
+        every { contentResolver.query(uri, any(), any(), any(), any()) } answers {
+            MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)).apply { addRow(arrayOf<Any?>(name, content.size)) }
+        }
+    }
+
+    private val numbered = Uri.parse("content://media/external/file/1000012345")
+
+    @Test
+    fun `look finds the real name behind an address that ends in a number, and copies nothing`() = runTest {
+        provide(numbered, "take.pcm", ByteArray(100_000), "application/octet-stream")
+
+        assertEquals(FileLook("take.pcm", 100_000, "application/octet-stream", FileKind.Raw), dataSource.look(numbered))
+        assertEquals(emptyList<File>(), tempFolder.root.listFiles()!!.toList())
+    }
+
+    @Test
+    fun `look goes by the content when there is no name`() = runTest {
+        provide(numbered, null, "ID3".toByteArray() + ByteArray(100))
+
+        val look = dataSource.look(numbered)!!
+        assertEquals(FileKind.Encoded("an MP3 file"), look.kind)
+        assertEquals("temp_audio_file", look.name)
+    }
+
+    @Test
+    fun `look uses the end of the address when the app says no name`() = runTest {
+        val uri = Uri.parse("content://com.example/files/take.pcm")
+        provide(uri, null, ByteArray(10))
+        assertEquals("take.pcm", dataSource.look(uri)!!.name)
+    }
+
+    @Test
+    fun `look says nothing about a file it may not open`() = runTest {
+        provide(numbered, "take.pcm", ByteArray(10))
+        every { contentResolver.openInputStream(numbered) } throws SecurityException("Permission Denial")
+        assertNull(dataSource.look(numbered))
+    }
+
+    @Test
+    fun `another app can't choose where its file is written`() = runTest {
+        provide(numbered, "../shared_prefs/pcm_settings.xml", "evil".toByteArray())
+
+        assertEquals(File(tempFolder.root, "pcm_settings.xml"), dataSource.getFileFromUri(numbered))
+        assertNull(LocalFileDataSource.safeName(".."))
+        assertNull(LocalFileDataSource.safeName("folder/"))
+    }
+
+    @Test
+    fun `a name that is too long for Android keeps its ending`() {
+        val name = LocalFileDataSource.safeName("न".repeat(120) + ".pcm")!!
+        assertTrue(name.endsWith(".pcm"))
+        assertTrue(name.toByteArray().size <= 255)
     }
 
     @Test

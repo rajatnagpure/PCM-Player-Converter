@@ -15,6 +15,7 @@ import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsTracker
 import com.rajatnagpure.pcmplayerconverter.data.local.COPY_BUFFER_BYTES
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioOutputFormat
+import com.rajatnagpure.pcmplayerconverter.domain.model.ConversionException
 import com.rajatnagpure.pcmplayerconverter.domain.usecase.ConvertAudioToPcmUseCase
 import com.rajatnagpure.pcmplayerconverter.domain.usecase.ConvertPcmUseCase
 import dagger.hilt.android.AndroidEntryPoint
@@ -64,7 +65,7 @@ class ConversionService : Service() {
             )
             conversionEvents.setBusy(ConversionEvents.TASK_CONVERSION, true)
 
-            val eventParams = conversionParams(task, inFile, config)
+            val eventParams = conversionParams(task, inFile, config, intent.getStringExtra(EXTRA_SOURCE))
             analytics.logEvent(AnalyticsEvents.CONVERSION_START, eventParams)
             val startedAt = SystemClock.elapsedRealtime()
 
@@ -78,7 +79,7 @@ class ConversionService : Service() {
                         // Sequential formats (WAV and raw PCM) stream straight to the chosen URI,
                         // avoiding a full temp copy in cacheDir and halving disk writes.
                         val stream = contentResolver.openOutputStream(outUri)
-                            ?: throw IllegalStateException("Could not open the selected file for writing")
+                            ?: throw ConversionException(ConversionException.OUTPUT_CLOSED, CANT_WRITE)
                         stream.use { outputStream ->
                             val result = if (task == TASK_AUDIO_TO_PCM) {
                                 convertAudioToPcmUseCase(inFile, outputStream)
@@ -99,7 +100,7 @@ class ConversionService : Service() {
                         stage = "copy_out"
                         if (workingFile.exists()) {
                             val stream = contentResolver.openOutputStream(outUri)
-                                ?: throw IllegalStateException("Could not open the selected file for writing")
+                                ?: throw ConversionException(ConversionException.OUTPUT_CLOSED, CANT_WRITE)
                             stream.use { outputStream ->
                                 java.io.FileInputStream(workingFile).use { inputStream ->
                                     inputStream.copyTo(outputStream, COPY_BUFFER_BYTES)
@@ -157,8 +158,9 @@ class ConversionService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun conversionParams(task: String, inFile: File, config: AudioConfig?): Map<String, Any?> {
+    private fun conversionParams(task: String, inFile: File, config: AudioConfig?, source: String?): Map<String, Any?> {
         val base = mapOf(
+            AnalyticsEvents.P_SOURCE to source,
             AnalyticsEvents.P_FILE_EXT to AnalyticsEvents.extensionOf(inFile.name),
             AnalyticsEvents.P_SIZE_BUCKET to AnalyticsEvents.sizeBucket(inFile.length())
         )
@@ -167,11 +169,8 @@ class ConversionService : Service() {
         } else {
             base + mapOf(
                 AnalyticsEvents.P_DIRECTION to AnalyticsEvents.DIRECTION_PCM_TO_AUDIO,
-                AnalyticsEvents.P_OUTPUT_FORMAT to config?.outputFormat?.extension,
-                AnalyticsEvents.P_SAMPLE_RATE to config?.sampleRate,
-                AnalyticsEvents.P_CHANNELS to config?.channels,
-                AnalyticsEvents.P_ENCODING to config?.encoding?.name?.lowercase()
-            )
+                AnalyticsEvents.P_OUTPUT_FORMAT to config?.outputFormat?.extension
+            ) + config?.let(AnalyticsEvents::settings).orEmpty()
         }
     }
 
@@ -187,13 +186,25 @@ class ConversionService : Service() {
     }
 
     companion object {
+        /**
+         * Tells the service where to save, and lets it. The right to write there belongs to the screen that asked
+         * for the place, and ends with it. Without this, a conversion failed if someone closed the app meanwhile.
+         */
+        fun Intent.saveTo(outUri: Uri) {
+            putExtra(EXTRA_OUT_URI, outUri.toString())
+            data = outUri
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+
         const val EXTRA_IN_FILE = "inFile"
         const val EXTRA_OUT_URI = "outUri"
         const val EXTRA_CONFIG = "config"
         const val EXTRA_TASK = "task"
         const val EXTRA_ORIGIN = "origin"
+        const val EXTRA_SOURCE = "source"
         const val EXTRA_JOB_ID = "jobId"
         const val TASK_PCM_TO_FORMAT = "PCM_TO_FORMAT"
         const val TASK_AUDIO_TO_PCM = "AUDIO_TO_PCM"
+        private const val CANT_WRITE = "Could not open the selected file for writing"
     }
 }

@@ -3,9 +3,13 @@ package com.rajatnagpure.pcmplayerconverter.data.local
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.rajatnagpure.pcmplayerconverter.domain.file.FileLook
+import com.rajatnagpure.pcmplayerconverter.domain.file.FileSniffer
+import com.rajatnagpure.pcmplayerconverter.domain.sample.SampleTune
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -24,11 +28,33 @@ const val COPY_BUFFER_BYTES = 256 * 1024
 class LocalFileDataSource @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-    // Both public functions can copy a whole file, so they leave the caller's thread themselves.
+    // All public functions can wait for another app or copy a whole file, so they leave the caller's thread themselves.
+
+    /**
+     * What [uri] is, from its real name and its first bytes, without copying it. [claimedType] is what the
+     * sending app says it is. Null if the file can't be opened, for example because it's gone.
+     */
+    suspend fun look(uri: Uri, claimedType: String? = null): FileLook? = withContext(Dispatchers.IO) {
+        try {
+            val head = context.contentResolver.openInputStream(uri)?.use { it.readHead(FileSniffer.HEAD_BYTES) }
+            if (head == null) return@withContext null
+            val (name, size) = describe(uri)
+            val type = context.contentResolver.getType(uri) ?: claimedType
+            FileLook(name, size, type, FileSniffer.identify(head, name, type))
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
 
     suspend fun getFileFromUri(uri: Uri): File? = withContext(Dispatchers.IO) { findOrCopyToCache(uri) }
 
     suspend fun copyUriToCache(uri: Uri): File? = withContext(Dispatchers.IO) { getFileFromCache(uri) }
+
+    /** The app's own tune as a raw PCM file. */
+    suspend fun sampleFile(): File = withContext(Dispatchers.IO) {
+        File(context.cacheDir, SampleTune.FILE_NAME).apply { writeBytes(SampleTune.samples()) }
+    }
 
     private suspend fun findOrCopyToCache(uri: Uri): File? {
         // Content URIs always copy to app cache to avoid scoped-storage permission issues.
@@ -49,25 +75,7 @@ class LocalFileDataSource @Inject constructor(
     }
 
     private suspend fun getFileFromCache(uri: Uri): File? {
-        var name = "temp_audio_file"
-        try {
-            val returnCursor = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            returnCursor?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (nameIndex != -1) {
-                        val fileName = cursor.getString(nameIndex)
-                        if (!fileName.isNullOrEmpty()) {
-                            name = fileName
-                        }
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-
-        val file = File(context.cacheDir, name)
+        val file = File(context.cacheDir, describe(uri).first)
         // The screen stays usable during the copy, so an earlier file with the same name may be playing
         // or converting right now. Fill another file first and swap it in when it's complete.
         var partial: File? = null
@@ -90,5 +98,53 @@ class LocalFileDataSource @Inject constructor(
             partial?.delete()
         }
         return null
+    }
+
+    /**
+     * The file's name and size, as the app that has it tells them. The address often ends in a number, so it's
+     * only used for the name when that app says nothing. The size is -1 if it isn't told.
+     */
+    private fun describe(uri: Uri): Pair<String, Long> {
+        var name: String? = null
+        var size = -1L
+        try {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameAt = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeAt = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (nameAt != -1) name = cursor.getString(nameAt)
+                    if (sizeAt != -1 && !cursor.isNull(sizeAt)) size = cursor.getLong(sizeAt)
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        if (size < 0 && "file".equals(uri.scheme, ignoreCase = true)) size = File(uri.path.orEmpty()).length()
+        return (safeName(name) ?: safeName(uri.lastPathSegment)?.takeIf { '.' in it } ?: "temp_audio_file") to size
+    }
+
+    internal companion object {
+        /** The longest file name that Android's storage takes, in bytes. */
+        private const val MAX_NAME_BYTES = 255
+
+        /** A name that can only mean a file in the folder it's put in: another app could send "../settings.xml". */
+        fun safeName(name: String?): String? {
+            val last = name?.substringAfterLast('/')?.filterNot { it.isISOControl() }?.trim()
+            if (last.isNullOrEmpty() || last == "." || last == "..") return null
+            if (last.toByteArray().size <= MAX_NAME_BYTES) return last
+            return last.take(50) + "." + last.substringAfterLast('.').take(10)
+        }
+
+        /** The first [count] bytes, or fewer if the file is shorter. */
+        private fun InputStream.readHead(count: Int): ByteArray {
+            val bytes = ByteArray(count)
+            var filled = 0
+            while (filled < count) {
+                val read = read(bytes, filled, count - filled)
+                if (read < 0) break
+                filled += read
+            }
+            return bytes.copyOf(filled)
+        }
     }
 }

@@ -6,6 +6,7 @@ import com.rajatnagpure.pcmplayerconverter.data.audio.PcmPlayer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -14,9 +15,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsEvents
 import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsTracker
+import com.rajatnagpure.pcmplayerconverter.data.local.LocalFileDataSource
 import com.rajatnagpure.pcmplayerconverter.data.repository.ThemeRepository
+import com.rajatnagpure.pcmplayerconverter.ui.navigation.AppTab
+import com.rajatnagpure.pcmplayerconverter.ui.navigation.FileInbox
+import com.rajatnagpure.pcmplayerconverter.ui.navigation.IncomingFile
 import com.rajatnagpure.pcmplayerconverter.ui.theme.NeuTheme
 import com.rajatnagpure.pcmplayerconverter.util.HapticsManager
 
@@ -24,6 +31,8 @@ import com.rajatnagpure.pcmplayerconverter.util.HapticsManager
 class MainViewModel @Inject constructor(
     private val pcmPlayer: PcmPlayer,
     private val themeRepository: ThemeRepository,
+    private val localFileDataSource: LocalFileDataSource,
+    private val fileInbox: FileInbox,
     private val analytics: AnalyticsTracker
 ) : ViewModel() {
 
@@ -49,6 +58,12 @@ class MainViewModel @Inject constructor(
 
     private var lastScreen: String? = null
 
+    /** The file that's on its way to one of the tabs. */
+    val incoming: StateFlow<IncomingFile?> = fileInbox.next
+
+    private var lastRequest: Intent? = null
+    private var openJob: Job? = null
+
     init {
         // Segment every report by these
         analytics.setUserProperty(AnalyticsEvents.UP_THEME, themeRepository.currentTheme.value.name.lowercase())
@@ -61,6 +76,33 @@ class MainViewModel @Inject constructor(
                     _isPlayerVisible.value = true
                 }
             }
+        }
+    }
+
+    /**
+     * Looks at a file that another app sent, and sends it on to the tab that can use it.
+     *
+     * Android hands over the same [request] again when the screen is rebuilt, and then the tab already has the
+     * file. If the app itself was closed in between ([isReturning]), the file may be out of reach by now. That's
+     * no reason to greet someone with an error.
+     */
+    fun openFromOutside(request: Intent, uri: Uri, isReturning: Boolean) {
+        if (request === lastRequest) return
+        lastRequest = request
+        openJob?.cancel()
+        openJob = viewModelScope.launch {
+            val look = localFileDataSource.look(uri, claimedType = request.type)
+            if (look == null && isReturning) return@launch
+            val tab = AppTab.forKind(look?.kind)
+            analytics.logEvent(
+                AnalyticsEvents.EXTERNAL_FILE_OPEN,
+                mapOf(
+                    AnalyticsEvents.P_ACTION to if (request.action == Intent.ACTION_SEND) "send" else "view",
+                    AnalyticsEvents.P_MIME_GROUP to ((look?.mimeType ?: request.type)?.substringBefore('/') ?: "unknown"),
+                    AnalyticsEvents.P_TARGET to tab.route
+                )
+            )
+            fileInbox.put(IncomingFile(uri, tab, AnalyticsEvents.SOURCE_EXTERNAL, look))
         }
     }
 

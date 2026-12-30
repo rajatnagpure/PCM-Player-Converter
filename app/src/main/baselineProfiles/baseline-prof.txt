@@ -2043,6 +2043,7 @@ HSPLcom/rajatnagpure/pcmplayerconverter/MainActivity$special$$inlined$viewModels
 HSPLcom/rajatnagpure/pcmplayerconverter/MainActivity$special$$inlined$viewModels$default$3;->invoke()Ljava/lang/Object;
 HSPLcom/rajatnagpure/pcmplayerconverter/MainActivity;->$r8$lambda$L77fEFHVa7HjWQOCmGcs8cZmB7c(Lcom/rajatnagpure/pcmplayerconverter/MainActivity;Landroidx/compose/runtime/Composer;I)Lkotlin/Unit;
 HSPLcom/rajatnagpure/pcmplayerconverter/MainActivity;->$r8$lambda$zOAqQ8almD1jHPQKC9VD9xaYFIw(Lcom/rajatnagpure/pcmplayerconverter/MainActivity;Landroidx/compose/runtime/Composer;I)Lkotlin/Unit;
+HSPLcom/rajatnagpure/pcmplayerconverter/MainActivity;->**(**)**
 HSPLcom/rajatnagpure/pcmplayerconverter/MainActivity;-><clinit>()V
 HSPLcom/rajatnagpure/pcmplayerconverter/MainActivity;-><init>()V
 HSPLcom/rajatnagpure/pcmplayerconverter/MainActivity;->getViewModel()Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;
@@ -2052,7 +2053,6 @@ HSPLcom/rajatnagpure/pcmplayerconverter/MainActivity;->onCreate$lambda$0$1(Lcom/
 HSPLcom/rajatnagpure/pcmplayerconverter/MainActivity;->onCreate$lambda$0(Lcom/rajatnagpure/pcmplayerconverter/MainActivity;Landroidx/compose/runtime/Composer;I)Lkotlin/Unit;
 HSPLcom/rajatnagpure/pcmplayerconverter/MainActivity;->onCreate(Landroid/os/Bundle;)V
 HSPLcom/rajatnagpure/pcmplayerconverter/MainActivity;->processIntent(Landroid/content/Intent;)V
-HSPLcom/rajatnagpure/pcmplayerconverter/MainActivity_MembersInjector;->injectAnalytics(Lcom/rajatnagpure/pcmplayerconverter/MainActivity;Lcom/rajatnagpure/pcmplayerconverter/analytics/AnalyticsTracker;)V
 HSPLcom/rajatnagpure/pcmplayerconverter/analytics/FirebaseAnalyticsTracker$$ExternalSyntheticLambda0;-><init>(Lcom/rajatnagpure/pcmplayerconverter/analytics/FirebaseAnalyticsTracker;)V
 HSPLcom/rajatnagpure/pcmplayerconverter/analytics/FirebaseAnalyticsTracker$$ExternalSyntheticLambda0;->invoke()Ljava/lang/Object;
 HSPLcom/rajatnagpure/pcmplayerconverter/analytics/FirebaseAnalyticsTracker$$ExternalSyntheticLambda1;-><init>(Lcom/rajatnagpure/pcmplayerconverter/analytics/FirebaseAnalyticsTracker;)V
@@ -2273,7 +2273,6 @@ HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$$ExternalS
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$$ExternalSyntheticLambda41;->invoke(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$$ExternalSyntheticLambda42;-><init>(Landroidx/navigation/NavHostController;Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;)V
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$$ExternalSyntheticLambda42;->invoke(Ljava/lang/Object;)Ljava/lang/Object;
-HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$$ExternalSyntheticLambda4;-><init>(Lcom/rajatnagpure/pcmplayerconverter/MainActivity$IntentRouteEvent;Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/PromoViewModel;II)V
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$$ExternalSyntheticLambda4;->invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$$ExternalSyntheticLambda5;-><init>(Lkotlinx/coroutines/CoroutineScope;Landroidx/compose/material3/DrawerState;Landroidx/navigation/NavHostController;Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;Landroid/content/Context;)V
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$$ExternalSyntheticLambda5;->invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
@@ -2284,7 +2283,6 @@ HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$$ExternalS
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$$ExternalSyntheticLambda8;-><init>(Landroid/view/View;IILandroidx/navigation/NavHostController;Landroidx/compose/runtime/State;)V
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$$ExternalSyntheticLambda9;-><init>(Ljava/util/List;ILjava/lang/String;)V
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$$ExternalSyntheticLambda9;->invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
-HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$AppNavigation$2$1;-><init>(Lcom/rajatnagpure/pcmplayerconverter/MainActivity$IntentRouteEvent;Landroidx/navigation/NavHostController;Lkotlin/coroutines/Continuation;)V
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$AppNavigation$2$1;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$AppNavigation$2$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt$AppNavigation$4$1;-><init>(Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;Landroidx/compose/runtime/State;Lkotlin/coroutines/Continuation;)V
@@ -2307,6 +2305,8 @@ HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->$r8$lamb
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->$r8$lambda$rFhIBwlI2X9R7l4tFCW9TGCxbKc(JLandroidx/compose/runtime/Composer;I)Lkotlin/Unit;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->$r8$lambda$slYiuKPLi49VMRMaBzEDYB6ZDs4(Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/PromoViewModel;)Lkotlin/Unit;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->$r8$lambda$ycJYK26GyOfkNdea4qImQ7Xp3gk(Lkotlinx/coroutines/CoroutineScope;Landroidx/compose/material3/DrawerState;Landroidx/navigation/NavHostController;Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;Landroid/content/Context;Landroidx/compose/runtime/Composer;I)Lkotlin/Unit;
+HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppTab;->**(**)**
+HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/FileInbox;->**(**)**
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->**(**)**
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->AppNavigation$lambda$0$0$0(Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;Landroidx/navigation/NavController;Landroidx/navigation/NavDestination;Landroid/os/Bundle;)V
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->AppNavigation$lambda$0$0(Landroidx/navigation/NavHostController;Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;Landroidx/compose/runtime/DisposableEffectScope;)Landroidx/compose/runtime/DisposableEffectResult;
@@ -2327,11 +2327,9 @@ HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->AppNavig
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->AppNavigation$lambda$13$2$0$2$0(Landroidx/navigation/NavGraphBuilder;)Lkotlin/Unit;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->AppNavigation$lambda$13$2(Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/PromoViewModel;Landroid/content/Context;Landroidx/navigation/NavHostController;Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;Landroidx/compose/runtime/State;Landroidx/compose/runtime/State;Landroidx/compose/runtime/State;Landroidx/compose/runtime/State;Landroidx/compose/runtime/State;Landroidx/compose/runtime/State;Landroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/runtime/Composer;I)Lkotlin/Unit;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->AppNavigation$lambda$13(Lkotlinx/coroutines/CoroutineScope;Landroidx/compose/material3/DrawerState;Landroidx/navigation/NavHostController;Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;Landroid/content/Context;Ljava/util/List;ILandroidx/compose/runtime/State;Ljava/util/List;Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/PromoViewModel;Landroidx/compose/runtime/State;Landroidx/compose/runtime/State;Landroidx/compose/runtime/State;Landroidx/compose/runtime/State;Landroidx/compose/runtime/State;Landroidx/compose/runtime/State;Landroidx/compose/runtime/Composer;I)Lkotlin/Unit;
-HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->AppNavigation$lambda$14(Lcom/rajatnagpure/pcmplayerconverter/MainActivity$IntentRouteEvent;Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/PromoViewModel;IILandroidx/compose/runtime/Composer;I)Lkotlin/Unit;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->AppNavigation$lambda$2(Landroidx/compose/runtime/State;)Z
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->AppNavigation$lambda$7(Landroidx/compose/runtime/State;)Z
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->AppNavigation$lambda$8$0(Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/PromoViewModel;)Lkotlin/Unit;
-HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->AppNavigation(Lcom/rajatnagpure/pcmplayerconverter/MainActivity$IntentRouteEvent;Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/PromoViewModel;Landroidx/compose/runtime/Composer;II)V
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/AppNavigationKt;->access$AppNavigation$lambda$2(Landroidx/compose/runtime/State;)Z
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/ComposableSingletons$AppNavigationKt$$ExternalSyntheticLambda0;-><init>()V
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/navigation/ComposableSingletons$AppNavigationKt$$ExternalSyntheticLambda0;->invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
@@ -2389,6 +2387,7 @@ HSPLcom/rajatnagpure/pcmplayerconverter/ui/screens/ConverterScreenKt$ConverterSc
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/screens/ConverterScreenKt$ConverterScreen$3$1;-><init>(Landroidx/compose/foundation/ScrollState;Landroidx/compose/runtime/State;Lkotlin/coroutines/Continuation;)V
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/screens/ConverterScreenKt$ConverterScreen$3$1;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/screens/ConverterScreenKt$ConverterScreen$3$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
+HSPLcom/rajatnagpure/pcmplayerconverter/ui/screens/ConverterScreenKt;->**(**)**
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/screens/ConverterScreenKt;->$r8$lambda$PNZXK9DlfD7Vv8eYqQP9Y3faGQY(Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/ConverterViewModel;Landroidx/compose/runtime/State;Landroidx/compose/runtime/Composer;I)Lkotlin/Unit;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/screens/ConverterScreenKt;->$r8$lambda$lj-kSQo77ebTKw2Ws4j_Eua5Z7o(Landroidx/activity/compose/ManagedActivityResultLauncher;Landroidx/compose/runtime/State;Landroidx/compose/runtime/Composer;I)Lkotlin/Unit;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/screens/ConverterScreenKt;->ConverterScreen$lambda$0(Landroidx/compose/runtime/State;)Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/ConverterUiState;
@@ -2464,6 +2463,7 @@ HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/ConverterViewModel$2;-><ini
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/ConverterViewModel$2;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/ConverterViewModel$2;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/ConverterViewModel;-><clinit>()V
+HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/ConverterViewModel;->**(**)**
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/ConverterViewModel;-><init>(Lcom/rajatnagpure/pcmplayerconverter/domain/usecase/ConvertPcmUseCase;Lcom/rajatnagpure/pcmplayerconverter/domain/usecase/PlayAudioUseCase;Lcom/rajatnagpure/pcmplayerconverter/data/local/LocalFileDataSource;Landroidx/lifecycle/SavedStateHandle;Landroid/app/Application;Lcom/rajatnagpure/pcmplayerconverter/service/ConversionEvents;Lcom/rajatnagpure/pcmplayerconverter/analytics/AnalyticsTracker;)V
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/ConverterViewModel;->access$getConversionEvents$p(Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/ConverterViewModel;)Lcom/rajatnagpure/pcmplayerconverter/service/ConversionEvents;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/ConverterViewModel;->getUiState()Lkotlinx/coroutines/flow/StateFlow;
@@ -2480,6 +2480,7 @@ HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel$1;-><init>(Lc
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel$1;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;-><clinit>()V
+HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;->**(**)**
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;-><init>(Lcom/rajatnagpure/pcmplayerconverter/data/audio/PcmPlayer;Lcom/rajatnagpure/pcmplayerconverter/data/repository/ThemeRepository;Lcom/rajatnagpure/pcmplayerconverter/analytics/AnalyticsTracker;)V
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;->access$getPcmPlayer$p(Lcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;)Lcom/rajatnagpure/pcmplayerconverter/data/audio/PcmPlayer;
 HSPLcom/rajatnagpure/pcmplayerconverter/ui/viewmodel/MainViewModel;->getCurrentFile()Lkotlinx/coroutines/flow/StateFlow;
@@ -3231,7 +3232,6 @@ Lcom/rajatnagpure/pcmplayerconverter/MainActivity$$ExternalSyntheticLambda0;
 Lcom/rajatnagpure/pcmplayerconverter/MainActivity$$ExternalSyntheticLambda1;
 Lcom/rajatnagpure/pcmplayerconverter/MainActivity$$ExternalSyntheticLambda2;
 Lcom/rajatnagpure/pcmplayerconverter/MainActivity$Companion;
-Lcom/rajatnagpure/pcmplayerconverter/MainActivity$IntentRouteEvent;
 Lcom/rajatnagpure/pcmplayerconverter/MainActivity$WhenMappings;
 Lcom/rajatnagpure/pcmplayerconverter/MainActivity$special$$inlined$viewModels$default$1;
 Lcom/rajatnagpure/pcmplayerconverter/MainActivity$special$$inlined$viewModels$default$2;
@@ -3489,12 +3489,6 @@ PLcom/rajatnagpure/pcmplayerconverter/DaggerBaseApplication_HiltComponents_Singl
 PLcom/rajatnagpure/pcmplayerconverter/DaggerBaseApplication_HiltComponents_SingletonC$SingletonCImpl;->serviceComponentBuilder()Ldagger/hilt/android/internal/builders/ServiceComponentBuilder;
 PLcom/rajatnagpure/pcmplayerconverter/DaggerBaseApplication_HiltComponents_SingletonC$ViewModelCImpl;->convertAudioToPcmUseCase()Lcom/rajatnagpure/pcmplayerconverter/domain/usecase/ConvertAudioToPcmUseCase;
 PLcom/rajatnagpure/pcmplayerconverter/DaggerBaseApplication_HiltComponents_SingletonC$ViewModelCImpl;->recordAudioUseCase()Lcom/rajatnagpure/pcmplayerconverter/domain/usecase/RecordAudioUseCase;
-PLcom/rajatnagpure/pcmplayerconverter/MainActivity$IntentRouteEvent;-><clinit>()V
-PLcom/rajatnagpure/pcmplayerconverter/MainActivity$IntentRouteEvent;-><init>(Ljava/lang/String;J)V
-PLcom/rajatnagpure/pcmplayerconverter/MainActivity$IntentRouteEvent;-><init>(Ljava/lang/String;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
-PLcom/rajatnagpure/pcmplayerconverter/MainActivity$IntentRouteEvent;->equals(Ljava/lang/Object;)Z
-PLcom/rajatnagpure/pcmplayerconverter/MainActivity$IntentRouteEvent;->getRoute()Ljava/lang/String;
-PLcom/rajatnagpure/pcmplayerconverter/MainActivity$IntentRouteEvent;->toString()Ljava/lang/String;
 PLcom/rajatnagpure/pcmplayerconverter/MainActivity;->getAnalytics()Lcom/rajatnagpure/pcmplayerconverter/analytics/AnalyticsTracker;
 PLcom/rajatnagpure/pcmplayerconverter/MainActivity;->onNewIntent(Landroid/content/Intent;)V
 PLcom/rajatnagpure/pcmplayerconverter/analytics/AnalyticsEvents;-><clinit>()V

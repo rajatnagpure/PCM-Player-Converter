@@ -1,5 +1,10 @@
 package com.rajatnagpure.pcmplayerconverter.analytics
 
+import android.system.ErrnoException
+import android.system.OsConstants
+import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
+import com.rajatnagpure.pcmplayerconverter.domain.model.ConversionException
+
 /**
  * Single source of truth for event/param names. GA4 limits: names <= 40 chars,
  * string values <= 100 chars, <= 25 params per event. See docs/FIREBASE_SETUP.md.
@@ -8,6 +13,10 @@ object AnalyticsEvents {
     // Events
     const val FILE_IMPORT = "file_import"
     const val FILE_IMPORT_FAILED = "file_import_failed"
+    const val FILE_REFUSED = "file_refused"
+    const val FILE_USED_ANYWAY = "file_used_anyway"
+    const val FILE_MOVED = "file_moved"
+    const val SAMPLE_OPENED = "sample_opened"
     const val EXTERNAL_FILE_OPEN = "external_file_open"
     const val CONVERSION_START = "conversion_start"
     const val CONVERSION_COMPLETE = "conversion_complete"
@@ -58,6 +67,8 @@ object AnalyticsEvents {
     // Values
     const val SOURCE_PICKER = "picker"
     const val SOURCE_EXTERNAL = "external_intent"
+    const val SOURCE_OTHER_TAB = "other_tab"
+    const val SOURCE_SAMPLE = "sample"
     const val SOURCE_RECORDING = "recording"
     const val DIRECTION_PCM_TO_AUDIO = "pcm_to_audio"
     const val DIRECTION_AUDIO_TO_PCM = "audio_to_pcm"
@@ -84,11 +95,29 @@ object AnalyticsEvents {
         else -> ">200MB"
     }
 
+    /** The sound settings as text, because reports show a number that's registered as text as "(not set)". */
+    fun settings(config: AudioConfig): Map<String, String> = mapOf(
+        P_SAMPLE_RATE to config.sampleRate.toString(),
+        P_CHANNELS to config.channels.toString(),
+        P_ENCODING to config.encoding.name.lowercase()
+    )
+
     /** Lower-case extension without the dot, capped so odd names can't leak into reports. */
     fun extensionOf(fileName: String?): String {
         val ext = fileName?.substringAfterLast('.', "")?.lowercase().orEmpty()
         return if (ext.isNotEmpty() && ext.length <= 5 && ext.all { it.isLetterOrDigit() }) ext else "none"
     }
 
-    fun errorType(t: Throwable?): String = t?.javaClass?.simpleName?.take(100) ?: "unknown"
+    /**
+     * Why something failed, in one word: our own reason if there is one, else the deepest cause that says more
+     * than "Exception". Never the message, because that can hold a file name.
+     */
+    fun errorType(t: Throwable?): String {
+        val causes = generateSequence(t) { it.cause }.take(10).toList()
+        causes.firstNotNullOfOrNull { (it as? ConversionException)?.reason }?.let { return it }
+        val telling = causes.lastOrNull { it.javaClass != Exception::class.java && it.javaClass != RuntimeException::class.java } ?: t
+        // Android's own number for what went wrong with a file, such as ENOSPC for a full phone
+        val name = (telling as? ErrnoException)?.let { OsConstants.errnoName(it.errno) } ?: telling?.javaClass?.simpleName
+        return name?.take(100) ?: "unknown"
+    }
 }

@@ -1,5 +1,7 @@
 package com.rajatnagpure.pcmplayerconverter.analytics
 
+import com.rajatnagpure.pcmplayerconverter.domain.model.ConversionException
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,7 +37,16 @@ class AnalyticsEventsTest {
         names.forEach { name ->
             assertTrue("$name too long", name.length <= 40)
         }
-        assertEquals("error_type", AnalyticsEvents.P_ERROR_TYPE)
+    }
+
+    @Test
+    fun `errorType names the real reason and never the message`() {
         assertEquals("IllegalStateException", AnalyticsEvents.errorType(IllegalStateException("x")))
+        val unreadable = ConversionException(ConversionException.UNREADABLE_FILE, "Can't read secret.mp3", IOException("no extractor"))
+        assertEquals("unreadable_file", AnalyticsEvents.errorType(unreadable))
+        assertEquals("unreadable_file", AnalyticsEvents.errorType(Exception("wrapped", unreadable)))
+        assertEquals("IOException", AnalyticsEvents.errorType(Exception("Decoding failed", IOException("/data/secret.mp3"))))
+        assertEquals("Exception", AnalyticsEvents.errorType(Exception("nothing more is known")))
+        assertEquals("unknown", AnalyticsEvents.errorType(null))
     }
 }
