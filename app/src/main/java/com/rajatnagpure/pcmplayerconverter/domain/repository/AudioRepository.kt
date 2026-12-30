@@ -9,6 +9,7 @@ interface AudioRepository {
     suspend fun convertPcmToWavStream(pcmFile: File, output: OutputStream, config: AudioConfig): Result<Long>
     suspend fun convertAudioToPcm(inputFile: File, pcmFile: File): Result<File>
     suspend fun convertAudioToPcmStream(inputFile: File, output: OutputStream): Result<Long>
+    suspend fun canConvertToPcm(inputFile: File): Boolean
     suspend fun startRecording(outputFile: File, config: AudioConfig)
     suspend fun stopRecording()
     suspend fun playAudio(file: File, config: AudioConfig) // For raw PCM

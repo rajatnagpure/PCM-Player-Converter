@@ -6,10 +6,10 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioOutputFormat
+import com.rajatnagpure.pcmplayerconverter.domain.model.ConversionException
 import com.rajatnagpure.pcmplayerconverter.domain.model.PcmEncoding
 import java.io.BufferedOutputStream
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import javax.inject.Inject
@@ -20,7 +20,7 @@ class AudioEncoder @Inject constructor() {
 
     fun encode(config: AudioConfig, pcmFile: File, outputFile: File): File {
         if (!pcmFile.exists()) {
-            throw Exception("PCM file not found")
+            throw ConversionException(ConversionException.INPUT_MISSING, "The file is no longer there. Please select it again")
         }
         require(config.sampleRate > 0) { "Sample rate must be positive" }
 
@@ -60,7 +60,7 @@ class AudioEncoder @Inject constructor() {
         var wroteFlacHeader = false
 
         val bufferInfo = MediaCodec.BufferInfo()
-        val fis = FileInputStream(pcmFile)
+        val fis = PcmSamples(pcmFile).open()
         // Align read chunk to input frame size so every read contains whole samples.
         val inputBytesPerFrame = config.channels * (config.encoding.bitDepth / 8)
         val readBufferSize = (8192 / inputBytesPerFrame) * inputBytesPerFrame

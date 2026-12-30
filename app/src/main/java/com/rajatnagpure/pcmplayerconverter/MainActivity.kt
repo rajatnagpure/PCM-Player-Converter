@@ -4,41 +4,27 @@ import android.content.Intent
 import android.util.Log
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.activity.viewModels
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.rememberNavController
+import androidx.core.content.IntentCompat
 import com.rajatnagpure.pcmplayerconverter.ui.navigation.AppNavigation
 import com.rajatnagpure.pcmplayerconverter.ui.viewmodel.MainViewModel
 import com.rajatnagpure.pcmplayerconverter.ui.theme.PCMPlayerConverterTheme
-import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsEvents
-import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsTracker
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    
-    // Data class to ensure every intent triggers a LaunchedEffect, even if the route is same
-    data class IntentRouteEvent(val route: String, val timestamp: Long = System.currentTimeMillis())
-    
-    private val _intentRouteEvent = androidx.compose.runtime.mutableStateOf<IntentRouteEvent?>(null)
-    
-    private val viewModel: MainViewModel by viewModels()
 
-    @Inject
-    lateinit var analytics: AnalyticsTracker
+    private val viewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.Theme_PCMPlayerConverter)
@@ -60,15 +46,13 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    // Observe the custom state properly
-                    val event = _intentRouteEvent.value
-                    AppNavigation(intentRouteEvent = event)
+                    AppNavigation(viewModel)
                 }
             }
         }
         
-        // Process initial intent after setContent so navigation components are ready
-        processIntent(intent)
+        val isFromRecents = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        processIntent(intent, isReturning = savedInstanceState != null || isFromRecents)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -77,60 +61,29 @@ class MainActivity : ComponentActivity() {
         processIntent(intent)
     }
 
-    private fun processIntent(intent: Intent?) {
-        try {
-            val action = intent?.action
-            Log.d(TAG, "Processing intent: action=$action")
-            
-            val intentUri = when (action) {
-                Intent.ACTION_SEND -> {
-                    // Modern Android often puts the URI in ClipData
-                    intent.clipData?.let { clipData ->
-                        if (clipData.itemCount > 0) {
-                            clipData.getItemAt(0).uri
-                        } else null
-                    } ?: androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
-                }
+    /** Opens the file that another app sent with Share or Open with. */
+    private fun processIntent(intent: Intent, isReturning: Boolean = false) {
+        val uri = try {
+            when (intent.action) {
+                // Most apps put the file in the clip data; older ones only in the extra
+                Intent.ACTION_SEND -> intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+                    ?: IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
                 Intent.ACTION_VIEW -> intent.data
-                else -> null
+                else -> return
             }
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "The other app sent something unreadable", e)
+            null
+        }
 
-            intentUri?.let { uri ->
-                Log.d(TAG, "Intent URI found: $uri")
-
-                val encodedUri = android.net.Uri.encode(uri.toString())
-                val mimeType = applicationContext.contentResolver.getType(uri) ?: intent?.type
-                val route = resolveRouteForIntent(uri.toString(), mimeType, encodedUri)
-
-                analytics.logEvent(
-                    AnalyticsEvents.EXTERNAL_FILE_OPEN,
-                    mapOf(
-                        AnalyticsEvents.P_ACTION to if (action == Intent.ACTION_SEND) "send" else "view",
-                        AnalyticsEvents.P_MIME_GROUP to (mimeType?.substringBefore('/') ?: "unknown"),
-                        AnalyticsEvents.P_TARGET to route.substringBefore('?')
-                    )
-                )
-                Log.d(TAG, "Generated intent route: $route")
-                _intentRouteEvent.value = IntentRouteEvent(route)
-            } ?: run {
-                Log.d(TAG, "No URI found in intent")
-                if (action == Intent.ACTION_SEND || action == Intent.ACTION_VIEW) {
-                    android.widget.Toast.makeText(this, "Could not reveal file in intent", android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error processing intent", e)
-            android.widget.Toast.makeText(this, "Error processing shared file", android.widget.Toast.LENGTH_SHORT).show()
+        if (uri != null) {
+            viewModel.openFromOutside(intent, uri, isReturning)
+        } else if (!isReturning) {
+            Toast.makeText(this, "There's no file in what was shared", Toast.LENGTH_SHORT).show()
         }
     }
-    
-    companion object {
-        private const val TAG = "MainActivity"
 
-        internal fun resolveRouteForIntent(uriString: String, mimeType: String?, encodedUri: String): String {
-            val lower = uriString.lowercase()
-            val isPcm = lower.endsWith(".pcm") || mimeType?.contains("pcm", ignoreCase = true) == true
-            return if (isPcm) "converter?uri=$encodedUri" else "generator?uri=$encodedUri"
-        }
+    private companion object {
+        const val TAG = "MainActivity"
     }
 }

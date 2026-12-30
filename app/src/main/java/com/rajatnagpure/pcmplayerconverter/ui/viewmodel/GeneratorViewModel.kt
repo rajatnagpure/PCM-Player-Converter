@@ -10,12 +10,19 @@ import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsEvents
 import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsTracker
 import com.rajatnagpure.pcmplayerconverter.data.local.COPY_BUFFER_BYTES
 import com.rajatnagpure.pcmplayerconverter.data.local.LocalFileDataSource
+import com.rajatnagpure.pcmplayerconverter.domain.file.FileKind
+import com.rajatnagpure.pcmplayerconverter.domain.file.FileLook
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
+import com.rajatnagpure.pcmplayerconverter.domain.usecase.ConvertAudioToPcmUseCase
 import com.rajatnagpure.pcmplayerconverter.domain.usecase.RecordAudioUseCase
 import com.rajatnagpure.pcmplayerconverter.service.ConversionEvents
 import com.rajatnagpure.pcmplayerconverter.service.ConversionOrigin
 import com.rajatnagpure.pcmplayerconverter.service.ConversionResult
 import com.rajatnagpure.pcmplayerconverter.service.ConversionService
+import com.rajatnagpure.pcmplayerconverter.service.ConversionService.Companion.saveTo
+import com.rajatnagpure.pcmplayerconverter.ui.navigation.AppTab
+import com.rajatnagpure.pcmplayerconverter.ui.navigation.FileInbox
+import com.rajatnagpure.pcmplayerconverter.ui.navigation.IncomingFile
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
@@ -28,10 +35,11 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class GeneratorViewModel @Inject constructor(
     private val recordAudioUseCase: RecordAudioUseCase,
+    private val convertAudioToPcmUseCase: ConvertAudioToPcmUseCase,
     private val localFileDataSource: LocalFileDataSource,
-    savedStateHandle: androidx.lifecycle.SavedStateHandle,
     private val application: android.app.Application,
     private val conversionEvents: ConversionEvents,
+    private val fileInbox: FileInbox,
     private val analytics: AnalyticsTracker
 ) : ViewModel() {
 
@@ -39,39 +47,15 @@ class GeneratorViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(GeneratorUiState())
     val uiState: StateFlow<GeneratorUiState> = _uiState.asStateFlow()
 
-    // Analytics bookkeeping (no PII)
-    private var lastImportedUri: String? = null
     private var recordingStartedAt = 0L
 
-    // The file being copied in, so the same request isn't started twice and a newer one wins
+    // The file being opened. A newer one wins over one that's still being copied.
     private var importJob: Job? = null
-    private var importingUri: String? = null
 
     init {
         // Only results of jobs started from this screen
         viewModelScope.launch {
             conversionEvents.results(ConversionOrigin.GENERATOR).collect { onConversionResult(it) }
-        }
-
-        viewModelScope.launch {
-            savedStateHandle.getStateFlow("uri", "{uri}").collect { uriStr ->
-                android.util.Log.d("GeneratorViewModel", "Received URI from SavedStateHandle: $uriStr")
-                
-                if (uriStr.isNotBlank() && uriStr != "{uri}" && uriStr != "null") {
-                    try {
-                        // Navigation system already decodes parameters in the route pattern.
-                        val uri = android.net.Uri.parse(uriStr)
-                        android.util.Log.d("GeneratorViewModel", "Parsed URI: $uri")
-                        
-                        onFileSelectedForConversion(uri, AnalyticsEvents.SOURCE_EXTERNAL)
-                    } catch (e: Exception) {
-                        android.util.Log.e("GeneratorViewModel", "Error parsing URI: $uriStr", e)
-                        _uiState.value = _uiState.value.copy(errorMessage = "Error opening shared file")
-                    }
-                } else {
-                    android.util.Log.d("GeneratorViewModel", "Skipping placeholder/null/blank URI")
-                }
-            }
         }
     }
 
@@ -125,7 +109,7 @@ class GeneratorViewModel @Inject constructor(
                 conversionEvents.setBusy(ConversionEvents.TASK_RECORDING, false)
                 analytics.logEvent(
                     AnalyticsEvents.RECORDING_STOP,
-                    recordingParams(config) + (AnalyticsEvents.P_DURATION_S to (SystemClock.elapsedRealtime() - recordingStartedAt) / 1000)
+                    AnalyticsEvents.settings(config) + (AnalyticsEvents.P_DURATION_S to (SystemClock.elapsedRealtime() - recordingStartedAt) / 1000)
                 )
                 val tempFile = _uiState.value.lastRecordedFile
                 _uiState.value = _uiState.value.copy(
@@ -141,7 +125,7 @@ class GeneratorViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(isRecording = true, statusMessage = "Recording...", lastRecordedFile = file, errorMessage = null)
                 conversionEvents.setBusy(ConversionEvents.TASK_RECORDING, true)
                 recordingStartedAt = SystemClock.elapsedRealtime()
-                analytics.logEvent(AnalyticsEvents.RECORDING_START, recordingParams(config))
+                analytics.logEvent(AnalyticsEvents.RECORDING_START, AnalyticsEvents.settings(config))
                 try {
                     recordAudioUseCase.start(file, config)
                 } catch (e: Exception) {
@@ -149,7 +133,7 @@ class GeneratorViewModel @Inject constructor(
                     conversionEvents.setBusy(ConversionEvents.TASK_RECORDING, false)
                     analytics.logEvent(
                         AnalyticsEvents.RECORDING_FAILED,
-                        recordingParams(config) + (AnalyticsEvents.P_ERROR_TYPE to AnalyticsEvents.errorType(e))
+                        AnalyticsEvents.settings(config) + (AnalyticsEvents.P_ERROR_TYPE to AnalyticsEvents.errorType(e))
                     )
                     analytics.recordNonFatal(e, mapOf("feature" to "recording"))
                 }
@@ -157,47 +141,70 @@ class GeneratorViewModel @Inject constructor(
         }
     }
 
-    private fun recordingParams(config: AudioConfig): Map<String, Any?> = mapOf(
-        AnalyticsEvents.P_SAMPLE_RATE to config.sampleRate,
-        AnalyticsEvents.P_CHANNELS to config.channels,
-        AnalyticsEvents.P_ENCODING to config.encoding.name.lowercase()
-    )
+    fun onFileSelectedForConversion(uri: Uri) = open(uri, AnalyticsEvents.SOURCE_PICKER)
 
-    fun onFileSelectedForConversion(uri: Uri, source: String = AnalyticsEvents.SOURCE_PICKER) {
-        android.util.Log.d("GeneratorViewModel", "onFileSelectedForConversion called with URI: $uri")
-        val uriKey = uri.toString()
-        // The screen and this ViewModel both react to the same shared file
-        if (importJob?.isActive == true && importingUri == uriKey) return
-        if (source == AnalyticsEvents.SOURCE_EXTERNAL && lastImportedUri == uriKey && _uiState.value.selectedFileToConvert != null) return
+    /** A file from another app or from the Converter tab. */
+    fun onFileArrived(file: IncomingFile) {
+        fileInbox.take(file)
+        open(file.uri, file.source, file.look)
+    }
+
+    private fun open(uri: Uri, source: String, knownLook: FileLook? = null) {
         importJob?.cancel()
-        importingUri = uriKey
+        _uiState.value = _uiState.value.copy(isOpening = true, notice = null, errorMessage = null)
         importJob = viewModelScope.launch {
-            val file = localFileDataSource.getFileFromUri(uri)
-            if (file != null) {
-                android.util.Log.d("GeneratorViewModel", "File loaded successfully: ${file.name}")
-                _uiState.value = _uiState.value.copy(selectedFileToConvert = file, errorMessage = null)
-                if (lastImportedUri != uri.toString()) {
-                    lastImportedUri = uri.toString()
-                    analytics.logEvent(
-                        AnalyticsEvents.FILE_IMPORT,
-                        mapOf(
-                            AnalyticsEvents.P_SOURCE to source,
-                            AnalyticsEvents.P_TARGET to AnalyticsEvents.SCREEN_GENERATOR,
-                            AnalyticsEvents.P_FILE_EXT to AnalyticsEvents.extensionOf(file.name),
-                            AnalyticsEvents.P_SIZE_BUCKET to AnalyticsEvents.sizeBucket(file.length())
-                        )
-                    )
-                }
-            } else {
-                android.util.Log.e("GeneratorViewModel", "Failed to load file from URI")
-                _uiState.value = _uiState.value.copy(errorMessage = "Failed to load file")
+            val look = knownLook ?: localFileDataSource.look(uri)
+            val file = IncomingFile(uri, AppTab.GENERATOR, source, look)
+            val isReadable = when (val kind = look?.kind) {
+                FileKind.Raw -> passToConverter(file)
+                is FileKind.NotSound -> refuse(file, FileNotice.noSound(look.name, kind.what, FileAction.CHOOSE_ANOTHER))
+                FileKind.Empty -> refuse(file, FileNotice.empty(look.name, FileAction.CHOOSE_ANOTHER))
+                is FileKind.Encoded -> load(file, kind.what)
+                is FileKind.Wav -> load(file, "a WAV file")
+                null -> false
+            }
+            if (!isReadable) {
+                _uiState.value = _uiState.value.copy(notice = FileNotice.CANT_OPEN)
                 analytics.logEvent(
                     AnalyticsEvents.FILE_IMPORT_FAILED,
                     mapOf(AnalyticsEvents.P_SOURCE to source, AnalyticsEvents.P_TARGET to AnalyticsEvents.SCREEN_GENERATOR)
                 )
+            } else if (source != AnalyticsEvents.SOURCE_OTHER_TAB) {
+                // Every file that's brought in counts once, also one that doesn't fit. What the Converter passes on was counted there.
+                analytics.logEvent(AnalyticsEvents.FILE_IMPORT, describe(file))
             }
+            _uiState.value = _uiState.value.copy(isOpening = false)
         }
     }
+
+    /** Copies the file into the app and selects it, if this phone can decode it. False if it can't be read. */
+    private suspend fun load(file: IncomingFile, what: String): Boolean {
+        val copy = localFileDataSource.getFileFromUri(file.uri) ?: return false
+        if (!convertAudioToPcmUseCase.canConvert(copy)) return refuse(file, FileNotice.cantDecode(copy.name, what))
+        _uiState.value = _uiState.value.copy(selectedFileToConvert = copy, selectedSource = file.source)
+        return true
+    }
+
+    /** Raw PCM needs no decoding, but the Converter can play it and convert it. */
+    private fun passToConverter(file: IncomingFile): Boolean {
+        analytics.logEvent(AnalyticsEvents.FILE_MOVED, describe(file) + (AnalyticsEvents.P_TARGET to AnalyticsEvents.SCREEN_CONVERTER))
+        fileInbox.put(IncomingFile(file.uri, AppTab.CONVERTER, AnalyticsEvents.SOURCE_OTHER_TAB, file.look))
+        return true
+    }
+
+    private fun refuse(file: IncomingFile, notice: FileNotice): Boolean {
+        _uiState.value = _uiState.value.copy(notice = notice)
+        analytics.logEvent(AnalyticsEvents.FILE_REFUSED, describe(file))
+        return true
+    }
+
+    /** What analytics may know about a file. Never its name. */
+    private fun describe(file: IncomingFile): Map<String, Any?> = mapOf(
+        AnalyticsEvents.P_SOURCE to file.source,
+        AnalyticsEvents.P_TARGET to AnalyticsEvents.SCREEN_GENERATOR,
+        AnalyticsEvents.P_FILE_EXT to AnalyticsEvents.extensionOf(file.look?.name),
+        AnalyticsEvents.P_SIZE_BUCKET to AnalyticsEvents.sizeBucket(file.look?.size ?: -1)
+    )
 
     fun requestPcmSaveFileName() {
         val file = _uiState.value.selectedFileToConvert ?: return
@@ -241,9 +248,10 @@ class GeneratorViewModel @Inject constructor(
             // start background ConversionService with task AUDIO_TO_PCM
             val intent = android.content.Intent(application, ConversionService::class.java).apply {
                 putExtra(ConversionService.EXTRA_IN_FILE, inFile)
-                putExtra(ConversionService.EXTRA_OUT_URI, outUri.toString())
+                saveTo(outUri)
                 putExtra(ConversionService.EXTRA_TASK, ConversionService.TASK_AUDIO_TO_PCM)
                 putExtra(ConversionService.EXTRA_ORIGIN, ConversionOrigin.GENERATOR.name)
+                putExtra(ConversionService.EXTRA_SOURCE, _uiState.value.selectedSource)
                 putExtra(ConversionService.EXTRA_JOB_ID, System.currentTimeMillis())
             }
 
@@ -285,6 +293,10 @@ data class GeneratorUiState(
     val isConverting: Boolean = false,
     val lastRecordedFile: File? = null,
     val selectedFileToConvert: File? = null,
+    /** Where [selectedFileToConvert] came from, for analytics. */
+    val selectedSource: String? = null,
+    val isOpening: Boolean = false,
+    val notice: FileNotice? = null,
     val statusMessage: String? = null,
     val errorMessage: String? = null,
     val currentAmplitude: Float = 0f,

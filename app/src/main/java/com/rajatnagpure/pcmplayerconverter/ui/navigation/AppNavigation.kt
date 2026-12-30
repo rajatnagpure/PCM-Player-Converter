@@ -38,6 +38,7 @@ import com.rajatnagpure.pcmplayerconverter.config.AppConfig
 import com.rajatnagpure.pcmplayerconverter.util.PlayStore
 
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 
 import com.rajatnagpure.pcmplayerconverter.ui.theme.neumorphism.neumorphic
@@ -50,7 +51,6 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppNavigation(
-    intentRouteEvent: com.rajatnagpure.pcmplayerconverter.MainActivity.IntentRouteEvent? = null,
     mainViewModel: MainViewModel = hiltViewModel(),
     promoViewModel: PromoViewModel = hiltViewModel()
 ) {
@@ -59,9 +59,9 @@ fun AppNavigation(
     // Manual screen_view tracking for Compose destinations
     DisposableEffect(navController) {
         val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
-            when (destination.route?.substringBefore("?")) {
-                "converter" -> mainViewModel.trackScreen(AnalyticsEvents.SCREEN_CONVERTER)
-                "generator" -> mainViewModel.trackScreen(AnalyticsEvents.SCREEN_GENERATOR)
+            when (destination.route) {
+                AppTab.CONVERTER.route -> mainViewModel.trackScreen(AnalyticsEvents.SCREEN_CONVERTER)
+                AppTab.GENERATOR.route -> mainViewModel.trackScreen(AnalyticsEvents.SCREEN_GENERATOR)
                 "help" -> mainViewModel.trackScreen(AnalyticsEvents.SCREEN_HELP)
             }
         }
@@ -69,52 +69,12 @@ fun AppNavigation(
         onDispose { navController.removeOnDestinationChangedListener(listener) }
     }
     
-    // Handle intent routing reactively
-    LaunchedEffect(intentRouteEvent) {
-        android.util.Log.d("AppNavigation", "LaunchedEffect triggered with event: $intentRouteEvent")
-        intentRouteEvent?.let { event ->
-            val route = event.route
-            android.util.Log.d("AppNavigation", "Processing intent route: $route")
-            
-            // Validate route
-            if (route.isNotBlank() && 
-                route != "converter?uri={uri}" && 
-                route != "generator?uri={uri}" &&
-                !route.endsWith("uri=")) {
-                
-                try {
-                    // Extract base route and uri param if present
-                    val base = route.substringBefore("?")
-                    val encodedParam = route.substringAfter("uri=", "")
-                    // Decode once to ensure ViewModels receive the original URI string
-                    val decodedUri = if (encodedParam.isNotBlank()) android.net.Uri.decode(encodedParam) else null
-
-                    // On a cold start from a share intent this effect can run before NavHost has
-                    // set its graph; wait for the first back stack entry instead of crashing/ignoring.
-                    navController.currentBackStackEntryFlow.first()
-                    android.util.Log.d("AppNavigation", "Graph ready, navigating to: $route")
-                    navController.navigate(route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-
-                    // Wait for the back stack entry that matches the destination base route, then write the decoded URI
-                    decodedUri?.let { dUri ->
-                        val entry = navController.currentBackStackEntryFlow.first {
-                            it.destination.route?.substringBefore("?") == base
-                        }
-                        entry.savedStateHandle.set("uri", dUri)
-                        android.util.Log.d("AppNavigation", "Set savedStateHandle uri for $base -> $dUri")
-                    }
-                } catch (e: Exception) {
-                    android.util.Log.e("AppNavigation", "Navigation error for intent route", e)
-                }
-            } else {
-                android.util.Log.d("AppNavigation", "Skipping invalid/placeholder intent route")
-            }
+    // Show the tab that a file is on its way to. The tab takes the file itself once it's on screen.
+    LaunchedEffect(navController) {
+        mainViewModel.incoming.filterNotNull().collect { file ->
+            // When a file starts the app, this runs before NavHost has set its graph
+            navController.currentBackStackEntryFlow.first()
+            navController.openTab(file.tab)
         }
     }
 
@@ -142,20 +102,17 @@ fun AppNavigation(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    // Derive selected tab from current route base (ignore query params)
-    val currentRouteBase = currentRoutePattern?.substringBefore("?")
-    val selectedItem = when (currentRouteBase) {
-        "generator" -> 1
-        else -> 0
-    }
+    val selectedTab = navBackStackEntry?.destination?.tab ?: AppTab.CONVERTER
 
     if (isHelpScreen) {
         com.rajatnagpure.pcmplayerconverter.ui.NeedHelpScreen(
             onBackClick = { navController.popBackStack() }
         )
     } else {
-        val items = listOf("Converter", "Generator")
-        val icons = listOf(Icons.Filled.Audiotrack, Icons.Filled.GraphicEq)
+        val tabs = listOf(
+            Triple(AppTab.CONVERTER, "Converter", Icons.Filled.Audiotrack),
+            Triple(AppTab.GENERATOR, "Generator", Icons.Filled.GraphicEq)
+        )
 
         ModalNavigationDrawer(
             drawerState = drawerState,
@@ -313,11 +270,11 @@ fun AppNavigation(
                     containerColor = androidx.compose.ui.graphics.Color.Transparent
                 ) {
                     val navView = androidx.compose.ui.platform.LocalView.current
-                    items.forEachIndexed { index, item ->
+                    tabs.forEach { (tab, name, icon) ->
                         NavigationBarItem(
-                            icon = { Icon(icons[index], contentDescription = item) },
-                            label = { Text(item) },
-                            selected = selectedItem == index,
+                            icon = { Icon(icon, contentDescription = name) },
+                            label = { Text(name) },
+                            selected = selectedTab == tab,
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.onPrimary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -327,24 +284,7 @@ fun AppNavigation(
                             ),
                             onClick = {
                                 com.rajatnagpure.pcmplayerconverter.util.HapticsManager.perform(navView)
-                                if (selectedItem != index) {
-                                    // Try to get current uri to persist it when switching tabs
-                                    val currentUri = navBackStackEntry?.arguments?.getString("uri")
-                                    
-                                    val route = if (index == 0) {
-                                        if (!currentUri.isNullOrBlank() && currentUri != "{uri}" && currentUri != "null") "converter?uri=$currentUri" else "converter?uri={uri}"
-                                    } else {
-                                        if (!currentUri.isNullOrBlank() && currentUri != "{uri}" && currentUri != "null") "generator?uri=$currentUri" else "generator?uri={uri}"
-                                    }
-                                    
-                                    navController.navigate(route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                }
+                                navController.openTab(tab)
                             }
                         )
                     }
@@ -362,18 +302,18 @@ fun AppNavigation(
                 )
                 NavHost(
                     navController = navController,
-                    startDestination = "converter?uri={uri}",
+                    startDestination = AppTab.CONVERTER.route,
                     modifier = Modifier.weight(1f)
                 ) {
-                    composable(
-                        route = "converter?uri={uri}",
-                        arguments = listOf(navArgument("uri") { type = NavType.StringType; nullable = true })
-                    ) { backStackEntry -> ConverterScreen(backStackEntry) }
-                    
-                    composable(
-                        route = "generator?uri={uri}",
-                        arguments = listOf(navArgument("uri") { type = NavType.StringType; nullable = true })
-                    ) { backStackEntry -> GeneratorScreen(backStackEntry) }
+                    composable(AppTab.CONVERTER.route) {
+                        val incoming by mainViewModel.incoming.collectAsState()
+                        ConverterScreen(incoming?.takeIf { it.tab == AppTab.CONVERTER })
+                    }
+
+                    composable(AppTab.GENERATOR.route) {
+                        val incoming by mainViewModel.incoming.collectAsState()
+                        GeneratorScreen(incoming?.takeIf { it.tab == AppTab.GENERATOR })
+                    }
 
                     composable("help") { 
                         // Empty composable as it's handled outside the Scaffold
@@ -399,6 +339,22 @@ fun AppNavigation(
             }
         }
         }
+    }
+}
+
+private val NavDestination.tab: AppTab? get() = AppTab.entries.find { it.route == route }
+
+/** Switches to [tab], keeping what's on the other one. */
+private fun NavController.openTab(tab: AppTab) {
+    // Help lies on top of a tab. Left there, it would be put away with the tab, and come back in its place.
+    if (currentDestination?.tab == null) popBackStack()
+    if (currentDestination?.tab == tab) return
+    navigate(tab.route) {
+        popUpTo(graph.findStartDestination().id) {
+            saveState = true
+        }
+        launchSingleTop = true
+        restoreState = true
     }
 }
 

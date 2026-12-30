@@ -21,19 +21,22 @@ graph TD
 ### 1. UI Layer (`com.rajatnagpure.pcmplayerconverter.ui`)
 Built entirely using **Jetpack Compose**.
 - **Screens**: `ConverterScreen`, `GeneratorScreen`, `NeedHelpScreen`.
-- **Navigation**: `AppNavigation` manages routing and deep-link intent handling.
-- **Components**: Reusable UI elements (`AppButton`, `NeuCard`, `AudioConfigSelector`, `AppDialog`, `AudioPlayerSheet`, `PromoBanner`).
+- **Navigation**: `AppNavigation` shows the tabs. `FileInbox` carries a file to the tab that can use it. See [navigation_map.md](navigation_map.md).
+- **Components**: Reusable UI elements (`AppButton`, `NeuCard`, `AudioConfigSelector`, `FileNoticeView`, `AudioPlayerSheet`, `PromoBanner`).
 
 ### 2. Presentation Layer (`com.rajatnagpure.pcmplayerconverter.ui.viewmodel`)
 State holders that manage the UI state and handle user interactions.
-- **`MainViewModel`**: Manages global state such as the active media player visibility, current playing file, and playback progress.
-- **`ConverterViewModel`**: Manages the state for converting standard audio files (WAV, MP3, etc.) to raw PCM format.
-- **`GeneratorViewModel`**: Manages the state for generating/recording PCM audio and configuring audio parameters (Sample Rate, Channels, Encoding).
+- **`MainViewModel`**: Manages global state such as the active media player visibility, current playing file, and playback progress. It also looks at files from other apps and sends them to the right tab.
+- **`ConverterViewModel`**: Plays raw PCM and converts it to WAV, M4A or FLAC.
+- **`GeneratorViewModel`**: Records PCM, and converts other audio files (WAV, MP3, etc.) to raw PCM.
+- **`FileNotice`**: The one-line messages about a file that doesn't fit, and what can be done with it.
 - **`PromoViewModel`**: Decides whether the Color Shift cross-promo banner is shown (see *Cross-promo banner* below).
 
 ### 3. Domain Layer (`com.rajatnagpure.pcmplayerconverter.domain`)
 Contains the core business logic.
-- **Models**: `AudioConfig` representing the format configurations.
+- **Models**: `AudioConfig` representing the format configurations, and `WavHeader`, which reads the settings from a WAV file.
+- **`file/FileSniffer`**: Works out what a file is from its first bytes, and then from its name (unit-tested).
+- **`sample/SampleTune`**: The app's own four-second tune, for people without a PCM file. It's calculated on the phone.
 - **Repository Interface**: `AudioRepository` defines the contract for audio operations.
 - **Use Cases**: `ConvertPcmUseCase` encapsulates the logic to execute a conversion job.
 - **`promo/PromoCapPolicy`**: Pure frequency-capping rules for the promo banner (unit-tested).
@@ -41,7 +44,8 @@ Contains the core business logic.
 ### 4. Data & Service Layer (`com.rajatnagpure.pcmplayerconverter.data` / `.service`)
 Handles actual data processing, hardware interaction, and background execution.
 - **`AudioRepositoryImpl`**: Concrete implementation of the data operations.
-- **`LocalFileDataSource`**: Manages file read/write operations.
+- **`LocalFileDataSource`**: Looks at files from other apps, and copies them into the app's cache. It never trusts the name that another app gives.
+- **`PcmSamples`**: The samples in a file: all of a raw one, but only the sound in a WAV. The player and all converters read through it.
 - **`PcmPlayer` & `PcmRecorder`**: Interfaces directly with Android's `AudioTrack` and `AudioRecord` APIs to play and capture raw audio bytes.
 - **`PcmConverter`, `AudioEncoder`, `AudioDecoder`**: Low-level utility classes responsible for decoding compressed audio formats to PCM and encoding PCM back to WAV/compressed formats using `MediaCodec` and `MediaExtractor`.
 - **`ConversionService`**: An Android Foreground Service (`foregroundServiceType="dataSync"`) that ensures long-running conversions continue even if the user minimizes the app.

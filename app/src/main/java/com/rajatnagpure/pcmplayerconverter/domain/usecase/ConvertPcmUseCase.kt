@@ -28,6 +28,8 @@ class ConvertAudioToPcmUseCase @Inject constructor(
     suspend operator fun invoke(inputFile: File, output: OutputStream): Result<Long> {
         return repository.convertAudioToPcmStream(inputFile, output)
     }
+
+    suspend fun canConvert(inputFile: File): Boolean = repository.canConvertToPcm(inputFile)
 }
 
 class RecordAudioUseCase @Inject constructor(

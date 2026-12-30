@@ -56,7 +56,7 @@ class FirebaseAnalyticsTracker @Inject constructor(
         if (!firebaseReady) return
         val crashlytics = FirebaseCrashlytics.getInstance()
         for ((k, v) in context) crashlytics.setCustomKey(k, v)
-        crashlytics.recordException(throwable)
+        crashlytics.recordException(AnalyticsEvents.withoutPaths(throwable))
     }
 
     override fun setCollectionEnabled(enabled: Boolean) {

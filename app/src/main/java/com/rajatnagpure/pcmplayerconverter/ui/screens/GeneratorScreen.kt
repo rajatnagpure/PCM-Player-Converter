@@ -34,35 +34,28 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.Canvas
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.NavBackStackEntry
-import com.rajatnagpure.pcmplayerconverter.analytics.AnalyticsEvents
+import com.rajatnagpure.pcmplayerconverter.domain.file.DECODABLE_FILE_TYPES
 import com.rajatnagpure.pcmplayerconverter.ui.components.AppButton
+import com.rajatnagpure.pcmplayerconverter.ui.components.FileNoticeView
 import com.rajatnagpure.pcmplayerconverter.util.rememberNotificationPermissionGate
 import com.rajatnagpure.pcmplayerconverter.ui.components.NeuCard
 import com.rajatnagpure.pcmplayerconverter.ui.components.AudioConfigSelector
+import com.rajatnagpure.pcmplayerconverter.ui.navigation.IncomingFile
 import com.rajatnagpure.pcmplayerconverter.ui.viewmodel.GeneratorViewModel
 import com.rajatnagpure.pcmplayerconverter.ui.theme.GradientStart
 import com.rajatnagpure.pcmplayerconverter.ui.theme.GradientEnd
-import kotlinx.coroutines.flow.collectLatest
 
 @Composable
 fun GeneratorScreen(
-    backStackEntry: NavBackStackEntry,
-    viewModel: GeneratorViewModel = hiltViewModel(backStackEntry)
+    incoming: IncomingFile?,
+    viewModel: GeneratorViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
     val context = LocalContext.current
 
-    // AppNavigation writes shared/viewed URIs to backStackEntry.savedStateHandle on launchSingleTop.
-    LaunchedEffect(backStackEntry) {
-        backStackEntry.savedStateHandle.getStateFlow("uri", "{uri}").collectLatest { uriArg ->
-            if (!uriArg.isNullOrBlank() && uriArg != "{uri}" && uriArg != "null") {
-                runCatching { android.net.Uri.parse(uriArg) }
-                    .onSuccess { viewModel.onFileSelectedForConversion(it, AnalyticsEvents.SOURCE_EXTERNAL) }
-                    .onFailure { android.util.Log.e("GeneratorScreen", "Error parsing savedStateHandle uri", it) }
-            }
-        }
+    LaunchedEffect(incoming) {
+        incoming?.let { viewModel.onFileArrived(it) }
     }
 
     LaunchedEffect(uiState.statusMessage) {
@@ -76,6 +69,14 @@ fun GeneratorScreen(
         uiState.errorMessage?.let {
             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
             viewModel.clearErrorMessage()
+        }
+    }
+
+    // The file and its message are at the end of the screen, which a small phone doesn't show
+    LaunchedEffect(uiState.notice, uiState.selectedFileToConvert) {
+        if (uiState.notice != null || uiState.selectedFileToConvert != null) {
+            androidx.compose.runtime.withFrameNanos { }
+            scrollState.animateScrollTo(scrollState.maxValue)
         }
     }
 
@@ -145,7 +146,7 @@ fun GeneratorScreen(
             AppButton(
                 text = "Select Audio",
                 icon = Icons.Default.AudioFile,
-                onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
+                onClick = { audioPickerLauncher.launch(DECODABLE_FILE_TYPES) },
                 modifier = Modifier.weight(1f)
             )
 
@@ -177,35 +178,43 @@ fun GeneratorScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(text = "Converting to PCM...", color = MaterialTheme.colorScheme.primary)
-                } else if (uiState.selectedFileToConvert != null && !uiState.isRecording) {
-                    val file = uiState.selectedFileToConvert!!
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.Description, contentDescription = null, tint = GradientEnd)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("File to Convert", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Selected: ${file.name}", style = MaterialTheme.typography.bodyLarge)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    AppButton(
-                        text = "Convert to PCM",
-                        icon = Icons.Default.Transform,
-                        onClick = convertWithPermission,
-                        enabled = !uiState.isConverting,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                } else if (uiState.isOpening) {
+                    Text(text = "Opening…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    uiState.statusMessage?.let {
-                        Text(text = it, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
+                    val file = uiState.selectedFileToConvert
+                    uiState.notice?.let { notice ->
+                        FileNoticeView(notice, onAction = { audioPickerLauncher.launch(DECODABLE_FILE_TYPES) })
+                        if (file != null) Spacer(modifier = Modifier.height(16.dp))
                     }
-                    uiState.errorMessage?.let {
-                        Text(text = it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                    }
-                    if (uiState.statusMessage == null && uiState.errorMessage == null) {
-                        Text(text = "Ready to record or convert?!", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (file != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Description, contentDescription = null, tint = GradientEnd)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("File to Convert", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("Selected: ${file.name}", style = MaterialTheme.typography.bodyLarge)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        AppButton(
+                            text = "Convert to PCM",
+                            icon = Icons.Default.Transform,
+                            onClick = convertWithPermission,
+                            enabled = !uiState.isConverting,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else if (uiState.notice == null) {
+                        uiState.statusMessage?.let {
+                            Text(text = it, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
+                        }
+                        uiState.errorMessage?.let {
+                            Text(text = it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                        }
+                        if (uiState.statusMessage == null && uiState.errorMessage == null) {
+                            Text(text = "Ready to record or convert?!", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
         }

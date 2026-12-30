@@ -3,7 +3,6 @@ package com.rajatnagpure.pcmplayerconverter.data.converter
 import com.rajatnagpure.pcmplayerconverter.data.local.COPY_BUFFER_BYTES
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
@@ -29,13 +28,11 @@ class PcmConverter @Inject constructor() {
     /** Streams a WAV header and raw PCM bytes directly to [output], avoiding a temp file copy. */
     fun rawToWaveStream(config: AudioConfig, rawFile: File, output: OutputStream): Long {
         require(config.sampleRate > 0) { "Sample rate must be positive" }
-        FileInputStream(rawFile).use { input ->
-            val dataSize = input.channel.size()
-            require(dataSize <= MAX_WAV_DATA_BYTES) { "PCM file exceeds 2 GB WAV limit" }
-            output.write(waveHeader(config, dataSize = dataSize.toInt()))
-            val copied = input.copyTo(output, COPY_BUFFER_BYTES)
-            return WAVE_HEADER_BYTES + copied
-        }
+        val samples = PcmSamples(rawFile)
+        require(samples.length <= MAX_WAV_DATA_BYTES) { "PCM file exceeds 2 GB WAV limit" }
+        output.write(waveHeader(config, dataSize = samples.length.toInt()))
+        val copied = samples.open().use { it.copyTo(output, COPY_BUFFER_BYTES) }
+        return WAVE_HEADER_BYTES + copied
     }
 
     // see http://ccrma.stanford.edu/courses/422/projects/WaveFormat/
