@@ -508,7 +508,7 @@ To tell two posts in the same campaign apart, add `%26utm_content%3D<post_name>`
 ## Reference: what the app sends
 
 - All event and parameter names are defined in `app/src/main/java/com/rajatnagpure/pcmplayerconverter/analytics/AnalyticsEvents.kt`.
-- The app **never** sends file names, paths, URIs or text the user typed. It sends only enums, file extensions, size buckets, durations, fixed reasons for errors and exception class names.
+- The app **never** sends file names, paths, URIs or text the user typed. It sends only enums, file extensions, size buckets, durations, fixed reasons for errors and exception class names. Android writes file paths into error messages, so an error report with a path in it goes out without its message (`AnalyticsEvents.withoutPaths`).
 - Collection respects the **Settings → Privacy → "Share anonymous usage & crash data"** toggle.
 - `sample_rate` and `channels` are sent as text. Until version 8.1 they were numbers, and reports show a number that is registered as a dimension as *(not set)*.
 

@@ -148,11 +148,30 @@ class ConverterViewModelTest {
     }
 
     @Test
-    fun `a WAV that the app can't play is offered to be decoded`() = runTest {
+    fun `a WAV that the app can't play says so, without promising that decoding helps`() = runTest {
         pick(fileOf("master.wav", wav(channels = 2, sampleRate = 48000, bits = 24)))
 
         assertNull(state.selectedFile)
-        assertEquals("master.wav is a 24-bit WAV file with 2 channels, not raw PCM. Here it would only play as noise.", state.notice!!.text)
+        assertEquals("master.wav is a 24-bit WAV file with 2 channels. This app can't play that kind.", state.notice!!.text)
+        assertEquals(listOf(FileAction.USE_ANYWAY), state.notice!!.actions)
+    }
+
+    @Test
+    fun `a compressed WAV is offered to be decoded`() = runTest {
+        pick(fileOf("call.wav", FileKind.Wav(WavHeader(format = 7, channels = 1, sampleRate = 8000, bitsPerSample = 8, dataOffset = 58, dataSize = 100))))
+
+        assertEquals("call.wav is a compressed WAV file, not raw PCM. Here it would only play as noise.", state.notice!!.text)
+        assertEquals(listOf(FileAction.DECODE, FileAction.USE_ANYWAY), state.notice!!.actions)
+    }
+
+    @Test
+    fun `someone who finds nothing in the picker can see every file, and keeps what was selected`() = runTest {
+        pick(fileOf("take.pcm"))
+        viewModel.onNothingPicked()
+
+        assertEquals(listOf(FileAction.SHOW_ALL), state.notice!!.actions)
+        assertFalse(state.notice!!.isProblem)
+        assertEquals(File("take.pcm"), state.selectedFile)
     }
 
     @Test

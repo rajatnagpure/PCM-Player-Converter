@@ -106,8 +106,12 @@ class ConverterViewModel @Inject constructor(
         if (header == null) return load(file) // the header is damaged, but the samples may be fine
         val config = header.applyTo(_uiState.value.audioConfig)
         if (config != null) return load(file, FileNotice.settingsFromFile(config), config)
-        val what = if (header.isPlainPcm) "a ${header.bitsPerSample}-bit WAV file with ${header.channels} channels" else "a compressed WAV file"
-        return ask(file, FileNotice.wouldBeNoise(name, what))
+        val notice = if (header.isPlainPcm) {
+            FileNotice.unknownSamples(name, "a ${header.bitsPerSample}-bit WAV file with ${header.channels} channel${if (header.channels == 1) "" else "s"}")
+        } else {
+            FileNotice.wouldBeNoise(name, "a compressed WAV file")
+        }
+        return ask(file, notice)
     }
 
     /** Copies the file into the app and selects it. False if it can't be read. */
@@ -142,6 +146,11 @@ class ConverterViewModel @Inject constructor(
         )
     }
 
+    /** The picker was closed without a file. That may be because it doesn't offer the right one. */
+    fun onNothingPicked() {
+        _uiState.value = _uiState.value.copy(notice = FileNotice.NOTHING_PICKED)
+    }
+
     /** What the person chose under a notice. */
     fun onFileAction(action: FileAction) {
         val file = fileInQuestion ?: return
@@ -155,7 +164,7 @@ class ConverterViewModel @Inject constructor(
                 analytics.logEvent(AnalyticsEvents.FILE_USED_ANYWAY, describe(file))
                 startOpening { load(file) }
             }
-            FileAction.CHOOSE_ANOTHER -> Unit // the screen opens the picker itself
+            FileAction.CHOOSE_ANOTHER, FileAction.SHOW_ALL -> Unit // the screen opens the picker itself
         }
     }
 

@@ -27,13 +27,13 @@ What each tab does with a file:
 | The file is | Converter | Generator |
 |---|---|---|
 | Raw samples | Selects it | Passes it on to the Converter |
-| WAV | Selects it and fills in its settings. 24-bit, compressed and surround WAVs are treated like MP3 | Selects it |
+| WAV | Selects it and fills in its settings. A compressed WAV is treated like an MP3. For a 24-bit or surround WAV it says that the app can't play that kind | Selects it |
 | MP3, M4A, video, … | Says it would only play as noise, and offers **Turn it into PCM** (goes to the Generator) or **Use it anyway** | Selects it if this phone can decode it, and otherwise says so |
 | A picture, an app, a document, … | Says there's no sound in it, and offers **Use it anyway** | Says there's no sound in it, and offers another try |
 
 Switching tabs by hand doesn't take the file along.
 
-**Which files other apps offer this one for** is set by the intent filters in `AndroidManifest.xml`: sound, video, and `application/octet-stream`. Android has no type for `.pcm` or `.raw`, so it calls them octet-stream. The file pickers use the same types, from `FileTypes.kt`.
+**Which files other apps offer this one for** is set by the intent filters in `AndroidManifest.xml`: sound, video, and `application/octet-stream`. Android has no type for `.pcm` or `.raw`, so it calls them octet-stream. The file pickers use the same types, from `FileTypes.kt`. A download keeps the type that the web server gave it, so a real `.pcm` file can still have a wrong one and stay grey. That's why someone who closes the Converter's picker without a file is offered **Show every file**.
 
 ## Screen Flow
 

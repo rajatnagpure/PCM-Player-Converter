@@ -81,6 +81,7 @@ object FileSniffer {
 
     /** Leaves out sound on purpose: apps send raw samples as "audio/mpeg" or "audio/anything" too. */
     private fun byType(mimeType: String?): FileKind? = when (mimeType?.substringBefore('/')) {
+        "video" -> Encoded("a video")
         "image" -> NotSound("a picture")
         "font" -> NotSound("a font")
         else -> null
@@ -139,8 +140,10 @@ object FileSniffer {
         // "false" because the head may stop in the middle of a character, which isn't a mistake
         if (Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(head), text, false).isError) return false
         text.flip()
-        // A-law silence is one letter over and over, so a text needs a few different ones
-        return text.none { it < ' ' && it !in "\t\n\r\u000C" } && text.toSet().size >= 5
+        if (text.any { it < ' ' && it !in "\t\n\r\u000C" }) return false
+        // 8-bit silence can be letters: "UUUU" in A-law, or "wxyx" from a cheap recorder. But a text also has spaces,
+        // line breaks, digits or punctuation, which all come before "A".
+        return text.any { it < 'A' } && text.toSet().size >= 5
     }
 
     private fun ByteArray.unsigned(at: Int) = this[at].toInt() and 0xFF
@@ -165,6 +168,8 @@ object FileSniffer {
         "aif" to "an AIFF file", "aiff" to "an AIFF file", "caf" to "a CAF file", "ape" to "an APE file",
         "mid" to "a MIDI file", "midi" to "a MIDI file",
         "mp4" to "an MP4 file", "m4v" to "an M4V file", "mov" to "a MOV file", "3gp" to "a 3GP file", "3gpp" to "a 3GP file",
-        "mkv" to "an MKV file", "mka" to "an MKA file", "webm" to "a WEBM file", "avi" to "an AVI file", "wmv" to "a WMV file"
+        "mkv" to "an MKV file", "mka" to "an MKA file", "webm" to "a WEBM file", "avi" to "an AVI file", "wmv" to "a WMV file",
+        "ts" to "a TS video", "mts" to "an MTS video", "m2ts" to "an M2TS video", "mpg" to "an MPEG video", "mpeg" to "an MPEG video",
+        "mp2" to "an MP2 file", "ac3" to "an AC3 file"
     )
 }

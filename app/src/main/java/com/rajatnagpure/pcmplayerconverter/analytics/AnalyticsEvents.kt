@@ -120,4 +120,14 @@ object AnalyticsEvents {
         val name = (telling as? ErrnoException)?.let { OsConstants.errnoName(it.errno) } ?: telling?.javaClass?.simpleName
         return name?.take(100) ?: "unknown"
     }
+
+    /**
+     * Android writes the path of a file, and so its name, into error messages. Those may not leave the phone, so
+     * an error with a path in it is reported as just its kind and the place in the code.
+     */
+    fun withoutPaths(t: Throwable): Throwable {
+        val causes = generateSequence(t) { it.cause }.take(10).toList()
+        if (causes.none { '/' in it.message.orEmpty() }) return t
+        return Exception(errorType(t)).apply { stackTrace = causes.last().stackTrace }
+    }
 }

@@ -35,6 +35,7 @@ class FileSnifferTest {
         assertEquals(Raw, FileSniffer.identify(ByteArray(20_000), "a.pcm"))
         assertEquals("A-law silence", Raw, FileSniffer.identify(ByteArray(20_000) { 0x55 }, "a.pcm"))
         assertEquals("8-bit silence", Raw, FileSniffer.identify(ByteArray(20_000) { 0x80.toByte() }, "a.pcm"))
+        assertEquals("8-bit silence from a cheap recorder", Raw, FileSniffer.identify(ByteArray(20_000) { (117 + it * 7 % 9).toByte() }, "a.pcm"))
         val random = Random(1)
         repeat(5_000) { assertEquals(Raw, FileSniffer.identify(random.nextBytes(4096), "a.pcm")) }
     }
@@ -77,6 +78,8 @@ class FileSnifferTest {
         assertEquals(Encoded("an MP3 file"), FileSniffer.identify(samples, "song.mp3"))
         assertEquals("a WAV that lost its header", Raw, FileSniffer.identify(samples, "song.wav"))
         assertEquals(NotSound("a picture"), FileSniffer.identify(samples, "scan.tga", "image/x-tga"))
+        assertEquals(Encoded("a TS video"), FileSniffer.identify(samples, "recording.ts"))
+        assertEquals(Encoded("a video"), FileSniffer.identify(samples, "1000012345", "video/mp2ts"))
     }
 
     @Test
@@ -99,6 +102,12 @@ class FileSnifferTest {
         val program = startingWith("MZ").also { it[0x3C] = 0x40; it[0x3D] = 0; "PE\u0000\u0000".toByteArray().copyInto(it, 0x40) }
         assertEquals(NotSound("a program"), FileSniffer.identify(program, "setup.exe"))
         assertEquals("two letters don't make a program", Raw, FileSniffer.identify(startingWith("MZ"), "a.pcm"))
+    }
+
+    @Test
+    fun `texts without spaces are texts too`() {
+        assertEquals(NotSound("a text file"), FileSniffer.identify("""{"a":1,"b":[1,2,3],"name":"x"}""".toByteArray(), "data.json"))
+        assertEquals(NotSound("a text file"), FileSniffer.identify("export const name:string".toByteArray(), "code.ts"))
     }
 
     @Test

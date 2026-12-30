@@ -21,7 +21,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -31,6 +30,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.rajatnagpure.pcmplayerconverter.domain.file.ALL_FILE_TYPES
 import com.rajatnagpure.pcmplayerconverter.domain.file.SOUND_FILE_TYPES
 import com.rajatnagpure.pcmplayerconverter.ui.components.AppButton
 import com.rajatnagpure.pcmplayerconverter.ui.components.FileNoticeView
@@ -40,6 +40,7 @@ import com.rajatnagpure.pcmplayerconverter.ui.components.AudioConfigSelector
 import com.rajatnagpure.pcmplayerconverter.ui.navigation.IncomingFile
 import com.rajatnagpure.pcmplayerconverter.ui.viewmodel.ConverterUiState
 import com.rajatnagpure.pcmplayerconverter.ui.viewmodel.ConverterViewModel
+import com.rajatnagpure.pcmplayerconverter.ui.viewmodel.FileAction
 import com.rajatnagpure.pcmplayerconverter.ui.theme.GradientEnd
 
 @Composable
@@ -62,15 +63,6 @@ fun ConverterScreen(
             viewModel.clearToastMessage()
         }
     }
-    // The buttons stay in view above the tabs. A phone held sideways has no room for that, so there they scroll along.
-    val pinActions = LocalConfiguration.current.screenHeightDp >= 480
-    LaunchedEffect(uiState.conversionMessage) {
-        if (uiState.conversionMessage != null && !pinActions) {
-            // wait for the status card to be laid out so maxValue includes it
-            androidx.compose.runtime.withFrameNanos { }
-            scrollState.animateScrollTo(scrollState.maxValue)
-        }
-    }
     LaunchedEffect(uiState.notice) {
         if (uiState.notice != null) scrollState.animateScrollTo(0)
     }
@@ -83,7 +75,7 @@ fun ConverterScreen(
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
-        onResult = { uri -> uri?.let { viewModel.onFileSelected(it) } }
+        onResult = { uri -> if (uri != null) viewModel.onFileSelected(uri) else viewModel.onNothingPicked() }
     )
 
     // Launcher for saving the file (Scoped Storage)
@@ -105,96 +97,113 @@ fun ConverterScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(scrollState)
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // File Selection Section
-            NeuCard {
-                Text(
-                    text = "Input File",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Description,
-                        contentDescription = null,
-                        tint = GradientEnd,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (uiState.isOpening) "Opening…" else uiState.selectedFile?.name ?: "No file selected",
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                
-                    AppButton(
-                        text = "Select",
-                        icon = Icons.Default.FileOpen,
-                        onClick = { filePickerLauncher.launch(SOUND_FILE_TYPES) },
-                        modifier = Modifier.wrapContentSize()
-                    )
-                }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // The buttons stay in view above the tabs if that leaves enough room for the rest. On a small phone, or one
+        // that's held sideways, they scroll along.
+        val pinActions = maxHeight >= 360.dp
 
-                val notice = uiState.notice
-                if (notice != null) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    FileNoticeView(notice, onAction = { viewModel.onFileAction(it) })
-                } else if (uiState.selectedFile == null && !uiState.isOpening) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    AppButton(
-                        text = "Try it with a sample",
-                        icon = Icons.Default.MusicNote,
-                        onClick = { viewModel.openSample() },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
-        
-            Text(
-                text = "Output Configuration",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(bottom = 8.dp, start = 8.dp)
-            )
-
-            NeuCard {
-                AudioConfigSelector(
-                    config = uiState.audioConfig,
-                    onConfigChange = { viewModel.updateConfig(it) }
-                )
-            }
-
-            if (!pinActions) {
-                Spacer(modifier = Modifier.height(16.dp))
-                ConverterActions(uiState, onPlay = { viewModel.togglePlay() }, onConvert = convertWithPermission)
+        LaunchedEffect(uiState.conversionMessage) {
+            if (uiState.conversionMessage != null && !pinActions) {
+                // wait for the status card to be laid out so maxValue includes it
+                androidx.compose.runtime.withFrameNanos { }
+                scrollState.animateScrollTo(scrollState.maxValue)
             }
         }
 
-        if (pinActions) {
-            ConverterActions(
-                uiState,
-                onPlay = { viewModel.togglePlay() },
-                onConvert = convertWithPermission,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
+        Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(scrollState)
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // File Selection Section
+                NeuCard {
+                    Text(
+                        text = "Input File",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Description,
+                            contentDescription = null,
+                            tint = GradientEnd,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (uiState.isOpening) "Opening…" else uiState.selectedFile?.name ?: "No file selected",
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                
+                        AppButton(
+                            text = "Select",
+                            icon = Icons.Default.FileOpen,
+                            onClick = { filePickerLauncher.launch(SOUND_FILE_TYPES) },
+                            modifier = Modifier.wrapContentSize()
+                        )
+                    }
+
+                    val notice = uiState.notice
+                    if (notice != null) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        FileNoticeView(notice, onAction = {
+                            if (it == FileAction.SHOW_ALL) filePickerLauncher.launch(ALL_FILE_TYPES) else viewModel.onFileAction(it)
+                        })
+                    }
+                    if (uiState.selectedFile == null && !uiState.isOpening && notice?.isProblem != true) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        AppButton(
+                            text = "Try it with a sample",
+                            icon = Icons.Default.MusicNote,
+                            onClick = { viewModel.openSample() },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+        
+                Text(
+                    text = "Output Configuration",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(bottom = 8.dp, start = 8.dp)
+                )
+
+                NeuCard {
+                    AudioConfigSelector(
+                        config = uiState.audioConfig,
+                        onConfigChange = { viewModel.updateConfig(it) }
+                    )
+                }
+
+                if (!pinActions) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    ConverterActions(uiState, onPlay = { viewModel.togglePlay() }, onConvert = convertWithPermission)
+                }
+            }
+
+            if (pinActions) {
+                ConverterActions(
+                    uiState,
+                    onPlay = { viewModel.togglePlay() },
+                    onConvert = convertWithPermission,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
         }
     }
 }
@@ -202,6 +211,7 @@ fun ConverterScreen(
 /** The two main buttons, and how the conversion is going. */
 @Composable
 private fun ConverterActions(uiState: ConverterUiState, onPlay: () -> Unit, onConvert: () -> Unit, modifier: Modifier = Modifier) {
+    val canStart = uiState.selectedFile != null && !uiState.isConverting && !uiState.isOpening
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -256,7 +266,7 @@ private fun ConverterActions(uiState: ConverterUiState, onPlay: () -> Unit, onCo
                 text = if (uiState.isPlaying) "Stop" else "Play Input",
                 icon = if (uiState.isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
                 onClick = onPlay,
-                enabled = !uiState.isConverting && uiState.selectedFile != null,
+                enabled = uiState.isPlaying || canStart,
                 modifier = Modifier.weight(1f)
             )
 
@@ -264,7 +274,7 @@ private fun ConverterActions(uiState: ConverterUiState, onPlay: () -> Unit, onCo
                 text = "Convert & Save",
                 icon = Icons.Default.Transform,
                 onClick = onConvert,
-                enabled = !uiState.isConverting && uiState.selectedFile != null,
+                enabled = canStart,
                 modifier = Modifier.weight(1f)
             )
         }

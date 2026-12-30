@@ -3,8 +3,10 @@ package com.rajatnagpure.pcmplayerconverter.data.local
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.rajatnagpure.pcmplayerconverter.domain.file.FileKind
 import com.rajatnagpure.pcmplayerconverter.domain.file.FileLook
 import com.rajatnagpure.pcmplayerconverter.domain.file.FileSniffer
+import com.rajatnagpure.pcmplayerconverter.domain.model.WavHeader
 import com.rajatnagpure.pcmplayerconverter.domain.sample.SampleTune
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -36,11 +38,14 @@ class LocalFileDataSource @Inject constructor(
      */
     suspend fun look(uri: Uri, claimedType: String? = null): FileLook? = withContext(Dispatchers.IO) {
         try {
-            val head = context.contentResolver.openInputStream(uri)?.use { it.readHead(FileSniffer.HEAD_BYTES) }
-            if (head == null) return@withContext null
+            val resolver = context.contentResolver
+            val head = resolver.openInputStream(uri)?.use { it.readHead(FileSniffer.HEAD_BYTES) } ?: return@withContext null
             val (name, size) = describe(uri)
-            val type = context.contentResolver.getType(uri) ?: claimedType
-            FileLook(name, size, type, FileSniffer.identify(head, name, type))
+            val type = resolver.getType(uri) ?: claimedType
+            var kind = FileSniffer.identify(head, name, type)
+            // Long notes or a cover picture can come before the settings, so they may not be in the first bytes
+            if (kind == FileKind.Wav(null)) kind = FileKind.Wav(resolver.openInputStream(uri)?.buffered()?.use(WavHeader::read))
+            FileLook(name, size, type, kind)
         } catch (e: Exception) {
             e.printStackTrace()
             null

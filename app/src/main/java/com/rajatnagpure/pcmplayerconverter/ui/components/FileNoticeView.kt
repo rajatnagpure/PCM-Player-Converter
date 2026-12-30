@@ -49,7 +49,7 @@ fun FileNoticeView(notice: FileNotice, onAction: (FileAction) -> Unit, modifier:
                 text = action.label,
                 icon = when (action) {
                     FileAction.DECODE -> Icons.Default.Transform
-                    FileAction.CHOOSE_ANOTHER -> Icons.Default.FileOpen
+                    FileAction.CHOOSE_ANOTHER, FileAction.SHOW_ALL -> Icons.Default.FileOpen
                     FileAction.USE_ANYWAY -> null
                 },
                 onClick = { onAction(action) },

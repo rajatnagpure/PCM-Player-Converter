@@ -1,8 +1,11 @@
 package com.rajatnagpure.pcmplayerconverter.analytics
 
 import com.rajatnagpure.pcmplayerconverter.domain.model.ConversionException
+import java.io.FileNotFoundException
 import java.io.IOException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,5 +51,18 @@ class AnalyticsEventsTest {
         assertEquals("IOException", AnalyticsEvents.errorType(Exception("Decoding failed", IOException("/data/secret.mp3"))))
         assertEquals("Exception", AnalyticsEvents.errorType(Exception("nothing more is known")))
         assertEquals("unknown", AnalyticsEvents.errorType(null))
+    }
+
+    @Test
+    fun `error reports never hold a file name`() {
+        val gone = FileNotFoundException("/data/user/0/app/cache/my secret.pcm: open failed: ENOENT")
+        for (error in listOf(gone, Exception("wrapped", gone), SecurityException("Permission Denial: content://media/my secret.pcm"))) {
+            val reported = AnalyticsEvents.withoutPaths(error)
+            assertFalse(generateSequence(reported) { it.cause }.any { "secret" in it.toString() })
+            assertEquals(AnalyticsEvents.errorType(error), reported.message)
+        }
+        assertEquals("the place in the code stays", gone.stackTrace.toList(), AnalyticsEvents.withoutPaths(Exception("wrapped", gone)).stackTrace.toList())
+        val harmless = IllegalStateException("format changed twice")
+        assertSame(harmless, AnalyticsEvents.withoutPaths(harmless))
     }
 }

@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.rajatnagpure.pcmplayerconverter.domain.file.FileKind
 import com.rajatnagpure.pcmplayerconverter.domain.file.FileLook
+import com.rajatnagpure.pcmplayerconverter.domain.model.wavOf
 import io.mockk.every
 import io.mockk.mockk
 import java.io.File
@@ -113,6 +114,16 @@ class LocalFileDataSourceTest {
         val uri = Uri.parse("content://com.example/files/take.pcm")
         provide(uri, null, ByteArray(10))
         assertEquals("take.pcm", dataSource.look(uri)!!.name)
+    }
+
+    @Test
+    fun `look finds the settings of a WAV behind a cover picture`() = runTest {
+        val picture = "ID3 ".toByteArray() + byteArrayOf(0, 0, 1, 0) + ByteArray(65_536)
+        provide(numbered, "song.wav", wavOf(ByteArray(100), sampleRate = 22050, before = picture))
+
+        val header = (dataSource.look(numbered)!!.kind as FileKind.Wav).header!!
+        assertEquals(22050, header.sampleRate)
+        assertEquals(44L + picture.size, header.dataOffset)
     }
 
     @Test

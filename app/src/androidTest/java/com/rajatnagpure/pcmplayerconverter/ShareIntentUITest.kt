@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -96,6 +97,31 @@ class ShareIntentUITest {
 
             // ActivityScenario knows the activity by its intent, which the file has replaced
             scenario.onActivity { it.intent = start }
+        }
+    }
+
+    @Test
+    fun files_thatArriveWhileHelpIsOpen_closeHelp() {
+        for ((intent, expected) in listOf(
+            open("take 3.pcm", "application/octet-stream") to "Input File",
+            open("photo.jpg", "application/octet-stream", "\u00FF\u00D8\u00FF\u00E0") to "photo.jpg is a picture",
+            open("song.mp3", "audio/mpeg", "ID3") to "Select Audio"
+        )) {
+            val start = Intent(app, MainActivity::class.java)
+            ActivityScenario.launch<MainActivity>(start).use { scenario ->
+                composeTestRule.onNodeWithContentDescription("Help", substring = true).performClick()
+                waitFor("PCM Knowledge Base")
+
+                app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                waitFor(expected)
+
+                // Help mustn't come back in place of a tab
+                for ((tab, shows) in listOf("Generator" to "Select Audio", "Converter" to "Input File")) {
+                    composeTestRule.onNode(hasText(tab, ignoreCase = true) and hasClickAction()).performClick()
+                    waitFor(shows)
+                }
+                scenario.onActivity { it.intent = start }
+            }
         }
     }
 

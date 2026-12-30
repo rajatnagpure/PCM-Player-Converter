@@ -6,7 +6,8 @@ import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
 enum class FileAction(val label: String) {
     DECODE("Turn it into PCM"),
     USE_ANYWAY("Use it anyway"),
-    CHOOSE_ANOTHER("Choose another file")
+    CHOOSE_ANOTHER("Choose another file"),
+    SHOW_ALL("Show every file")
 }
 
 /** One line about the file that was just brought in, and what can be done with it. */
@@ -14,6 +15,7 @@ data class FileNotice(val text: String, val isProblem: Boolean = true, val actio
 
     companion object {
         val CANT_OPEN = FileNotice("Couldn't open that file. Try selecting it here.")
+        val NOTHING_PICKED = FileNotice("Is your file missing or grey in the list?", isProblem = false, actions = listOf(FileAction.SHOW_ALL))
         val NO_ROOM_FOR_SAMPLE = FileNotice("Couldn't make the sample. The phone's storage may be full.")
         val SAMPLE = FileNotice("A short tune to try. Press Play Input, or convert it.", isProblem = false)
         val RAW_ALREADY = FileNotice("This is raw PCM already, so it opened here.", isProblem = false)
@@ -23,6 +25,10 @@ data class FileNotice(val text: String, val isProblem: Boolean = true, val actio
             "${short(name)} is $what, not raw PCM. Here it would only play as noise.",
             actions = listOf(FileAction.DECODE, FileAction.USE_ANYWAY)
         )
+
+        /** On the Converter, for a WAV with samples the app has no setting for. Decoding wouldn't change those. */
+        fun unknownSamples(name: String, what: String) =
+            FileNotice("${short(name)} is $what. This app can't play that kind.", actions = listOf(FileAction.USE_ANYWAY))
 
         fun noSound(name: String, what: String, vararg actions: FileAction) =
             FileNotice("${short(name)} is $what. There's no sound in it.", actions = actions.toList())

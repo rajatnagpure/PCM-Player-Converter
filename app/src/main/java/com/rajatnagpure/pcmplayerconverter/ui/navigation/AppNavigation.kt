@@ -346,6 +346,8 @@ private val NavDestination.tab: AppTab? get() = AppTab.entries.find { it.route =
 
 /** Switches to [tab], keeping what's on the other one. */
 private fun NavController.openTab(tab: AppTab) {
+    // Help lies on top of a tab. Left there, it would be put away with the tab, and come back in its place.
+    if (currentDestination?.tab == null) popBackStack()
     if (currentDestination?.tab == tab) return
     navigate(tab.route) {
         popUpTo(graph.findStartDestination().id) {

@@ -78,6 +78,12 @@
                 <data android:mimeType="application/ogg" />
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="binary/octet-stream" />
+                <data android:mimeType="octet/stream" />
+                <data android:mimeType="application/binary" />
+                <data android:mimeType="application/unknown" />
+                <data android:mimeType="application/download" />
+                <data android:mimeType="application/force-download" />
+                <data android:mimeType="vnd.android.document/file" />
                 <data android:mimeType="application/pcm" />
                 <data android:mimeType="application/x-pcm" />
             </intent-filter>
@@ -93,6 +99,12 @@
                 <data android:mimeType="application/ogg" />
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="binary/octet-stream" />
+                <data android:mimeType="octet/stream" />
+                <data android:mimeType="application/binary" />
+                <data android:mimeType="application/unknown" />
+                <data android:mimeType="application/download" />
+                <data android:mimeType="application/force-download" />
+                <data android:mimeType="vnd.android.document/file" />
                 <data android:mimeType="application/pcm" />
                 <data android:mimeType="application/x-pcm" />
             </intent-filter>
