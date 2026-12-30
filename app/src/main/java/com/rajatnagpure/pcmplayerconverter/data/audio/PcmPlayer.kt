@@ -4,6 +4,7 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.util.Log
+import com.rajatnagpure.pcmplayerconverter.data.converter.PcmSamples
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
 import com.rajatnagpure.pcmplayerconverter.domain.model.PcmEncoding
 import java.io.File
@@ -39,6 +40,9 @@ class PcmPlayer @Inject constructor() {
     suspend fun play(file: File, config: AudioConfig) {
         withContext(Dispatchers.IO) {
             if (_isPlaying.value) stop()
+
+            // Before anything starts, because this fails if Android has emptied the cache with the file in it
+            val samples = PcmSamples(file)
 
             val channelConfig = if (config.channels == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO
             val encoding = when (config.encoding) {
@@ -119,8 +123,9 @@ class PcmPlayer @Inject constructor() {
             _currentFile.value = file
             _lastConfig.value = config
 
-            val totalBytes = file.length()
+            val totalBytes = samples.length
             val inputStream = FileInputStream(file)
+            inputStream.channel.position(samples.offset)
             val buffer = ByteArray(safeBufferSize)
             var bytesReadTotal = 0L
             var readMsg: Int
@@ -145,7 +150,7 @@ class PcmPlayer @Inject constructor() {
                         val alignedSeekPos = (seekPos / bytesPerFrame) * bytesPerFrame
                         
                         try {
-                            inputStream.channel.position(alignedSeekPos)
+                            inputStream.channel.position(samples.offset + alignedSeekPos)
                             bytesReadTotal = alignedSeekPos
                             audioTrack?.flush()
                         } catch (e: Exception) {
@@ -154,7 +159,9 @@ class PcmPlayer @Inject constructor() {
                         seekRequested = null
                     }
 
-                    readMsg = inputStream.read(buffer)
+                    val left = totalBytes - bytesReadTotal
+                    if (left <= 0) break
+                    readMsg = inputStream.read(buffer, 0, minOf(buffer.size.toLong(), left).toInt())
                     if (readMsg == -1) break
                     
                     audioTrack?.write(buffer, 0, readMsg)

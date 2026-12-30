@@ -6,6 +6,7 @@ import com.rajatnagpure.pcmplayerconverter.data.converter.AudioEncoder
 import com.rajatnagpure.pcmplayerconverter.data.converter.AudioDecoder
 import com.rajatnagpure.pcmplayerconverter.data.converter.PcmConverter
 import com.rajatnagpure.pcmplayerconverter.domain.model.AudioConfig
+import com.rajatnagpure.pcmplayerconverter.domain.model.ConversionException
 import com.rajatnagpure.pcmplayerconverter.domain.repository.AudioRepository
 import java.io.File
 import java.io.OutputStream
@@ -27,7 +28,7 @@ class AudioRepositoryImpl @Inject constructor(
         return withContext(Dispatchers.IO) {
             try {
                 if (!pcmFile.exists()) {
-                    return@withContext Result.failure(Exception("PCM File not found"))
+                    return@withContext Result.failure(inputMissing())
                 }
                 
                 val resultFile = when (config.outputFormat) {
@@ -48,7 +49,7 @@ class AudioRepositoryImpl @Inject constructor(
         return withContext(Dispatchers.IO) {
             try {
                 if (!pcmFile.exists()) {
-                    return@withContext Result.failure(Exception("PCM File not found"))
+                    return@withContext Result.failure(inputMissing())
                 }
                 Result.success(pcmConverter.rawToWaveStream(config, pcmFile, output))
             } catch (e: Exception) {
@@ -61,7 +62,7 @@ class AudioRepositoryImpl @Inject constructor(
         return withContext(Dispatchers.IO) {
             try {
                 if (!inputFile.exists()) {
-                    return@withContext Result.failure(Exception("Input File not found"))
+                    return@withContext Result.failure(inputMissing())
                 }
                 val resultFile = audioDecoder.decodeToPcm(inputFile, pcmFile)
                 Result.success(resultFile)
@@ -75,7 +76,7 @@ class AudioRepositoryImpl @Inject constructor(
         return withContext(Dispatchers.IO) {
             try {
                 if (!inputFile.exists()) {
-                    return@withContext Result.failure(Exception("Input File not found"))
+                    return@withContext Result.failure(inputMissing())
                 }
                 Result.success(audioDecoder.decodeToPcmStream(inputFile, output))
             } catch (e: Exception) {
@@ -83,6 +84,13 @@ class AudioRepositoryImpl @Inject constructor(
             }
         }
     }
+
+    override suspend fun canConvertToPcm(inputFile: File): Boolean =
+        withContext(Dispatchers.IO) { audioDecoder.canDecode(inputFile) }
+
+    /** The app keeps its copies in the cache, which Android may empty at any time. */
+    private fun inputMissing() =
+        ConversionException(ConversionException.INPUT_MISSING, "The file is no longer there. Please select it again")
 
     override suspend fun startRecording(outputFile: File, config: AudioConfig) {
         pcmRecorder.startRecording(outputFile, config)
