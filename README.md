@@ -10,10 +10,10 @@ An Android app for working with raw **PCM** audio:
 
 ## Features
 
-- **Converter tab**: pick or share a `.pcm` file, choose the sample rate, channels, encoding and output format, then play it or convert it.
-- **Generator tab**: record from the microphone to PCM, or convert any audio file (WAV, MP3, M4A, …) to PCM.
+- **Converter tab**: pick or share a `.pcm` file, choose the sample rate, channels, encoding and output format, then play it or convert it. A WAV file fills in its own settings. No file at hand? There's a short sample to try.
+- **Generator tab**: record from the microphone to PCM, or convert any audio file (WAV, MP3, M4A, …) or the sound of a video to PCM.
 - Conversions run in a foreground service. When one finishes, the app shows **"Conversion completed"** both on screen and as a notification. Tap the notification to open the file.
-- Open files straight from other apps with **Share** or **Open with**.
+- Open files straight from other apps with **Share** or **Open with**. The app looks at what's in the file, so it opens on the right tab even without its name. A file without sound is explained in one line.
 - Neumorphic UI with four themes and optional haptics. See [DESIGN_LANGUAGE.md](DESIGN_LANGUAGE.md).
 - Privacy-friendly analytics with an in-app opt-out (Settings → Privacy).
 

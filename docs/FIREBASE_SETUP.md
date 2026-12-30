@@ -340,9 +340,9 @@ The definitions live in `customDimensions` and `customMetrics` in `firebase/ga4_
 | PCM encoding | `encoding` | `bit_8`, `bit_16`, `float_32` |
 | Sample rate | `sample_rate` | `44100`, `48000` |
 | Channels | `channels` | `1`, `2` |
-| Error type | `error_type` | `IOException`, `IllegalStateException` |
+| Error type | `error_type` | `unreadable_file`, `no_sound`, `ENOSPC`, `IOException` |
 | Failure stage | `stage` | `convert`, `copy_out` |
-| Import source | `source` | `picker`, `external_intent` |
+| Import source | `source` | `picker`, `external_intent`, `other_tab`, `sample` |
 | Target screen | `target` | `converter`, `generator` |
 | File extension | `file_ext` | `pcm`, `wav`, `mp3` |
 | File size bucket | `size_bucket` | `<100KB`, `1-10MB` |
@@ -508,17 +508,22 @@ To tell two posts in the same campaign apart, add `%26utm_content%3D<post_name>`
 ## Reference: what the app sends
 
 - All event and parameter names are defined in `app/src/main/java/com/rajatnagpure/pcmplayerconverter/analytics/AnalyticsEvents.kt`.
-- The app **never** sends file names, paths, URIs or text the user typed. It sends only enums, file extensions, size buckets, durations and exception class names.
+- The app **never** sends file names, paths, URIs or text the user typed. It sends only enums, file extensions, size buckets, durations, fixed reasons for errors and exception class names.
 - Collection respects the **Settings → Privacy → "Share anonymous usage & crash data"** toggle.
+- `sample_rate` and `channels` are sent as text. Until version 8.1 they were numbers, and reports show a number that is registered as a dimension as *(not set)*.
 
 | Event | Parameters | When it fires |
 |---|---|---|
 | `screen_view` | `screen_name` | Converter, generator, help, player or settings becomes visible |
-| `file_import` / `file_import_failed` | `source`, `target`, `file_ext`, `size_bucket` | A file is picked or shared in |
+| `file_import` / `file_import_failed` | `source`, `target`, `file_ext`, `size_bucket` | A file is picked or shared in. This also counts files that turn out not to fit |
+| `file_refused` | `source`, `target`, `file_ext`, `size_bucket` | The app says that a file doesn't fit: no sound in it, or it has to be decoded first |
+| `file_moved` | `source`, `target`, `file_ext`, `size_bucket` | A file goes on to the other tab. `target` is where it goes |
+| `file_used_anyway` | `source`, `target`, `file_ext`, `size_bucket` | **Use it anyway** is tapped |
+| `sample_opened` | `screen` | **Try it with a sample** is tapped. It isn't a `file_import` |
 | `external_file_open` | `action`, `mime_group`, `target` | The app is opened via Share or Open with |
-| `conversion_start` / `conversion_complete` / `conversion_failed` | `direction`, `output_format`, `sample_rate`, `channels`, `encoding`, `size_bucket`, `duration_ms`, `output_size_bucket`, `error_type`, `stage` | The background conversion runs |
+| `conversion_start` / `conversion_complete` / `conversion_failed` | `source`, `direction`, `output_format`, `sample_rate`, `channels`, `encoding`, `size_bucket`, `duration_ms`, `output_size_bucket`, `error_type`, `stage` | The background conversion runs |
 | `conversion_cancelled` | `direction` | The save picker is dismissed |
-| `playback_start` / `playback_stop` | `screen`, `sample_rate`, `channels`, `encoding`, `duration_s` | Play Input |
+| `playback_start` / `playback_stop` | `screen`, `source`, `sample_rate`, `channels`, `encoding`, `duration_s` | Play Input |
 | `recording_start` / `recording_stop` / `recording_failed` / `recording_saved` | `sample_rate`, `channels`, `encoding`, `duration_s`, `error_type`, `size_bucket` | Generator recording |
 | `permission_result` | `permission`, `granted` | The microphone or notification prompt is answered |
 | `settings_changed` | `setting`, `value` | Theme, haptics or analytics toggle |
