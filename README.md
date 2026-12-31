@@ -15,7 +15,7 @@ An Android app for working with raw **PCM** audio:
 - Conversions run in a foreground service. When one finishes, the app shows **"Conversion completed"** both on screen and as a notification. Tap the notification to open the file.
 - Open files straight from other apps with **Share** or **Open with**. The app looks at what's in the file, so it opens on the right tab even without its name. A file without sound is explained in one line.
 - Neumorphic UI with four themes and optional haptics. See [DESIGN_LANGUAGE.md](DESIGN_LANGUAGE.md).
-- Privacy-friendly analytics with an in-app opt-out (Settings → Privacy).
+- Analytics and crash reports with an in-app opt-out (Settings → Privacy). See the [privacy policy](https://pcm-player-and-converter.web.app/privacy).
 
 ## Requirements
 

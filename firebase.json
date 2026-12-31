@@ -1,5 +1,21 @@
 {
   "remoteconfig": {
     "template": "firebase/remoteconfig.template.json"
+  },
+  "hosting": {
+    "public": "firebase/hosting",
+    "cleanUrls": true,
+    "trailingSlash": false,
+    "ignore": [
+      "firebase.json",
+      "**/.*"
+    ],
+    "redirects": [
+      {
+        "source": "/",
+        "destination": "/privacy",
+        "type": 302
+      }
+    ]
   }
 }

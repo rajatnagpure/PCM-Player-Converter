@@ -23,7 +23,7 @@ Progress so far:
 - [ ] 8. Raise data retention to 14 months
 - [ ] 9. Check events in DebugView
 - [ ] 10. Build the reports
-- [ ] 11. Fill in the Play Data safety form
+- [ ] 11. Keep the privacy policy, the Data safety form and the Ads answer in step with the app
 
 Every step from 4 to 10 can also be done **from the terminal**. See [Terminal path](#terminal-path-steps-410-without-clicking-around) just below; each section also has an "Option: terminal" block.
 
@@ -453,25 +453,36 @@ Go to analytics.google.com → **Explore** (left menu) → **Blank**. To get dim
 
 Optional: **Admin → Product links → BigQuery links** can export raw events to the free BigQuery sandbox (10 GB of storage and 1 TB of queries per month, no billing). Sandbox tables expire after 60 days.
 
-## 11. Google Play Data safety form
+## 11. Privacy policy, Data safety form and Ads
 
-> **Why there's no terminal option:** the Play Developer API can upload Data safety answers, but only as the CSV file that the Play Console form itself exports. Filling in the form once by hand (about 5 minutes) is simpler and less error-prone.
+These three have to say the same, and they have to match the app. **Change them together, before a version that sends something new goes out.**
 
+**Privacy policy:** [`firebase/hosting/privacy.html`](../firebase/hosting/privacy.html), online at https://pcm-player-and-converter.web.app/privacy. Google Play links to it (Play Console → **Policy and programs → App content → Privacy policy**). To publish a change:
 
-Go to Play Console → your app → **Policy and programs → App content → Data safety → Manage**. Answer:
+```bash
+firebase deploy --only hosting
+```
 
-| Data type | Collected | Shared | Processed ephemerally | Required or optional | Purposes |
-|---|---|---|---|---|---|
-| App activity → App interactions | Yes | No | No | Optional (users can turn it off in Settings) | Analytics |
-| App info & performance → Crash logs, Diagnostics | Yes | No | No | Optional | Analytics, App functionality |
-| Device or other IDs | Yes (Firebase installation ID) | No | No | Optional | Analytics |
+**Data safety** (Play Console → **Policy and programs → App content → Data safety → Manage**). The form can be exported and imported as a CSV file. Start from a fresh export, because Google's sample file lacks questions.
+
+| Data type | Can people switch it off? | Purposes | Where it comes from |
+|---|---|---|---|
+| Location → Approximate location | Yes | Analytics | Google Analytics works out country, region and city from the IP address. Google's form says that counts |
+| App activity → App interactions | Yes | Analytics; Advertising or marketing | The events listed below. The second purpose is the Color Shift banner, whose views and taps are counted |
+| App info and performance → Crash logs | Yes | Analytics | Crashlytics |
+| App info and performance → Diagnostics | Yes | Analytics | Errors, and how long conversions take |
+| Device or other IDs → Device or other IDs | **No** | App functionality; Analytics | Remote Config sends the Firebase installation ID after every start, also when the switch in Settings is off |
+
+For all five: collected, not shared (Google processes the data for us), and not processed ephemerally.
 
 Other questions:
 - **Is all data encrypted in transit?** Yes.
-- **Can users request deletion?** Answer according to your privacy policy. Analytics data is deleted automatically when retention expires.
-- **Advertising ID:** Play Console → **App content → Advertising ID** → *No*. The app sets `google_analytics_adid_collection_enabled=false`, and the manifest strips the `AD_ID` / `ACCESS_ADSERVICES_*` permissions that Firebase Analytics would otherwise merge in. If you ever add ads, remove those `tools:node="remove"` lines and answer *Yes*.
+- **Accounts?** None, and no logins with outside accounts.
+- **Can users request deletion?** No. Nothing in the data says who someone is, and it's kept for 14 months.
 
-Also update your privacy policy to say the app uses Google Analytics for Firebase and Firebase Crashlytics.
+**Ads** (Play Console → **App content → Ads**): *Yes*. Google counts "a small ad banner … to promote your other apps" as an ad ([its page](https://support.google.com/googleplay/android-developer/answer/9859455)), and that's what the Color Shift banner is.
+
+**Advertising ID** (Play Console → **App content → Advertising ID**): *No*. The app sets `google_analytics_adid_collection_enabled=false`, and the manifest strips the `AD_ID` / `ACCESS_ADSERVICES_*` permissions that Firebase Analytics would otherwise merge in. If you ever add an ad network, remove those `tools:node="remove"` lines and answer *Yes*.
 
 ---
 
