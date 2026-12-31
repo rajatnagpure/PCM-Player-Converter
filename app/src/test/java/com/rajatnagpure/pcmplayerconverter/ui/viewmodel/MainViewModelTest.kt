@@ -115,9 +115,10 @@ class MainViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
         assertNull(inbox.next.value)
 
-        viewModel.openFromOutside(Intent(Intent.ACTION_VIEW), uri, isReturning = false)
+        viewModel.openFromOutside(Intent(Intent.ACTION_VIEW).setDataAndType(uri, ""), uri, isReturning = false)
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(AppTab.CONVERTER, inbox.next.value!!.tab)
         assertNull(inbox.next.value!!.look)
+        assertEquals("unknown", analytics.named(AnalyticsEvents.EXTERNAL_FILE_OPEN).single().params[AnalyticsEvents.P_MIME_GROUP])
     }
 }

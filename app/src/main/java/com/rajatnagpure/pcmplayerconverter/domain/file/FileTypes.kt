@@ -7,7 +7,7 @@ val DECODABLE_FILE_TYPES = arrayOf("audio/*", "video/*", "application/ogg")
  * What the Converter's file picker offers. Android doesn't know .pcm, .raw or any other name for raw samples, so
  * it calls those files "octet-stream". Downloads keep what the web server said instead, and servers have many ways
  * to say that they don't know. Programs, pictures and documents have types of their own, and stay grey.
- * The intent filters in AndroidManifest.xml list the same types.
+ * The intent filter for Share in AndroidManifest.xml lists the same types.
  */
 val SOUND_FILE_TYPES = DECODABLE_FILE_TYPES + arrayOf(
     "application/octet-stream", "binary/octet-stream", "octet/stream", "application/binary", "application/unknown",

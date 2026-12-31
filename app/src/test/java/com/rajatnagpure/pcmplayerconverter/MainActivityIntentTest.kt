@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.rajatnagpure.pcmplayerconverter.domain.file.SOUND_FILE_TYPES
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,30 +23,28 @@ class MainActivityIntentTest {
     private fun share(type: String) = Intent(Intent.ACTION_SEND).setType(type)
     private fun open(uri: String, type: String) = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(uri), type)
 
-    @Test
-    fun `sound and files without a known type are offered`() {
-        for (type in SOUND_FILE_TYPES.map { it.replace("*", "mp4") } + "*/*") {
-            assertTrue("share $type", isOfferedFor(share(type)))
-            assertTrue("open $type", isOfferedFor(open("content://com.example.files/1234", type)))
-        }
-    }
+    private val withoutSound = listOf(
+        "application/vnd.android.package-archive", "application/zip", "application/pdf", "application/json",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/jpeg", "text/plain", "text/html"
+    )
 
     @Test
-    fun `files without sound are not`() {
-        for (type in listOf(
-            "application/vnd.android.package-archive", "application/zip", "application/pdf", "application/json",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/jpeg", "text/plain", "text/html"
+    fun `Share offers it for sound and for files without a known type, and for nothing else`() {
+        for (type in SOUND_FILE_TYPES.map { it.replace("*", "mp4") } + "*/*") assertTrue(type, isOfferedFor(share(type)))
+        for (type in withoutSound) assertFalse(type, isOfferedFor(share(type)))
+    }
+
+    /** The addresses with an empty type are from the logs of Samsung phones. 8.2 wasn't offered for them. */
+    @Test
+    fun `Open with offers it for every file, because Samsung's file manager doesn't say what a pcm is`() {
+        for (address in listOf(
+            "content://media/external/file/11269", "content://0@media/external/file/11269",
+            "content://com.sec.android.app.myfiles.FileProvider/device_storage/Download/take.raw"
         )) {
-            assertFalse("share $type", isOfferedFor(share(type)))
-            assertFalse("open $type", isOfferedFor(open("content://com.example.files/1234", type)))
+            assertTrue(address, isOfferedFor(open(address, "")))
         }
-    }
-
-    @Test
-    fun `an address that ends in pcm is offered with any type`() {
-        for (path in listOf("take.pcm", "folder/take.pcm", "com.example.app/files/take.1.pcm")) {
-            assertEquals(path, true, isOfferedFor(open("content://com.example.files/$path", "text/plain")))
+        for (type in SOUND_FILE_TYPES.map { it.replace("*", "mp4") } + "*/*" + withoutSound) {
+            assertTrue(type, isOfferedFor(open("content://com.example.files/1234", type)))
         }
-        assertFalse(isOfferedFor(open("content://com.example.files/take.pcm.txt", "text/plain")))
     }
 }
