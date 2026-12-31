@@ -1,6 +1,11 @@
 package com.rajatnagpure.pcmplayerconverter
 
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -12,13 +17,14 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
  * Files from other apps open on the tab that can use them, although their address ends in a number.
- * Each test starts MainActivity with its own intent (no activity started beforehand by a rule).
+ * Each test sends its own intent and leaves it to Android to find the app, so the intent filters are tested too.
  */
 @RunWith(AndroidJUnit4::class)
 class ShareIntentUITest {
@@ -30,7 +36,7 @@ class ShareIntentUITest {
 
     private fun intent(action: String, name: String, type: String, start: String = "", size: Int = 20_000): Intent {
         val uri = NumberedFilesProvider.uri(name, type, start, size)
-        return Intent(action).setClass(app, MainActivity::class.java).apply {
+        return Intent(action).setPackage(app.packageName).apply {
             if (action == Intent.ACTION_SEND) setType(type).putExtra(Intent.EXTRA_STREAM, uri) else setDataAndType(uri, type)
         }
     }
@@ -53,6 +59,25 @@ class ShareIntentUITest {
                 composeTestRule.onNodeWithText("Input File", ignoreCase = true).assertExists()
                 composeTestRule.onNodeWithText("Play Input", ignoreCase = true).assertIsEnabled()
             }
+        }
+    }
+
+    /** My Files, Samsung's file manager, gives a .pcm an empty type and the number it has in the phone's media index. */
+    @Test
+    fun pcm_fromSamsungsFileManager_opensInTheConverter() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val name = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, "take 4.pcm") }
+        val saved = checkNotNull(app.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, name))
+        try {
+            app.contentResolver.openOutputStream(saved)!!.use { it.write(ByteArray(20_000)) }
+            val address = Uri.parse("content://media/external/file/${ContentUris.parseId(saved)}")
+            ActivityScenario.launch<MainActivity>(Intent(Intent.ACTION_VIEW).setDataAndType(address, "").setPackage(app.packageName)).use {
+                waitFor("take 4.pcm")
+                composeTestRule.onNodeWithText("Input File", ignoreCase = true).assertExists()
+                composeTestRule.onNodeWithText("Play Input", ignoreCase = true).assertIsEnabled()
+            }
+        } finally {
+            app.contentResolver.delete(saved, null, null)
         }
     }
 

@@ -68,8 +68,8 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Offer the app only for files it can do something with: sound, video, and files that Android
-                 has no name for, which is what raw PCM is. Keep the types the same as in FileTypes.kt. -->
+            <!-- Share: only for files the app can do something with, so sound, video, and files that Android has no
+                 name for, which is what raw PCM is. Keep the types the same as in FileTypes.kt. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -88,41 +88,17 @@
                 <data android:mimeType="application/x-pcm" />
             </intent-filter>
 
+            <!-- Open with: for every file. My Files, the file manager on Samsung phones, gives a file it doesn't know
+                 an empty type, and only "every type" matches that. It's how most people open a .pcm. Don't narrow this
+                 to the addresses My Files uses: Android forgets which app should always open a PDF when the list of
+                 apps differs from place to place. The app says so when there's no sound in a file. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="file" />
                 <data android:scheme="content" />
-                <data android:mimeType="audio/*" />
-                <data android:mimeType="video/*" />
-                <data android:mimeType="application/ogg" />
-                <data android:mimeType="application/octet-stream" />
-                <data android:mimeType="binary/octet-stream" />
-                <data android:mimeType="octet/stream" />
-                <data android:mimeType="application/binary" />
-                <data android:mimeType="application/unknown" />
-                <data android:mimeType="application/download" />
-                <data android:mimeType="application/force-download" />
-                <data android:mimeType="vnd.android.document/file" />
-                <data android:mimeType="application/pcm" />
-                <data android:mimeType="application/x-pcm" />
-            </intent-filter>
-
-            <!-- Some apps call a .pcm file "text/plain" or something else, but its address may still end in
-                 .pcm. A pattern stops at the first dot it finds, hence one for each number of dots. -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="file" />
-                <data android:scheme="content" />
-                <data android:host="*" />
                 <data android:mimeType="*/*" />
-                <data android:pathPattern=".*\\.pcm" />
-                <data android:pathPattern=".*\\..*\\.pcm" />
-                <data android:pathPattern=".*\\..*\\..*\\.pcm" />
-                <data android:pathPattern=".*\\..*\\..*\\..*\\.pcm" />
             </intent-filter>
         </activity>
 

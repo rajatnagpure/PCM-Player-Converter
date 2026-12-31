@@ -33,7 +33,12 @@ What each tab does with a file:
 
 Switching tabs by hand doesn't take the file along.
 
-**Which files other apps offer this one for** is set by the intent filters in `AndroidManifest.xml`: sound, video, and `application/octet-stream`. Android has no type for `.pcm` or `.raw`, so it calls them octet-stream. The file pickers use the same types, from `FileTypes.kt`. A download keeps the type that the web server gave it, so a real `.pcm` file can still have a wrong one and stay grey. That's why someone who closes the Converter's picker without a file is offered **Show every file**.
+**Which files other apps offer this one for** is set by the intent filters in `AndroidManifest.xml`:
+
+- **Share:** sound, video, and `application/octet-stream`. Android has no type for `.pcm` or `.raw`, so it calls them octet-stream.
+- **Open with:** every file, because of My Files, the file manager on Samsung phones. It gives a file it doesn't know, such as a `.pcm`, an *empty* type, and only `*/*` matches that. Version 8.2 listed the types here too. Then My Files said that no app can open a `.pcm`, and that's how most people open one. Samsung [knows about it and won't change it](https://github.com/keymanapp/keyman/issues/10133#issuecomment-2395742434). A filter for just the addresses that My Files uses isn't the answer: Android forgets the app someone chose with "Always" when the list of apps for a PDF differs from place to place.
+
+The file pickers use the same types as Share, from `FileTypes.kt`. A download keeps the type that the web server gave it, so a real `.pcm` file can still have a wrong one and stay grey. That's why someone who closes the Converter's picker without a file is offered **Show every file**.
 
 ## Screen Flow
 

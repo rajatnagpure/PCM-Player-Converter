@@ -98,7 +98,7 @@ class MainViewModel @Inject constructor(
                 AnalyticsEvents.EXTERNAL_FILE_OPEN,
                 mapOf(
                     AnalyticsEvents.P_ACTION to if (request.action == Intent.ACTION_SEND) "send" else "view",
-                    AnalyticsEvents.P_MIME_GROUP to ((look?.mimeType ?: request.type)?.substringBefore('/') ?: "unknown"),
+                    AnalyticsEvents.P_MIME_GROUP to ((look?.mimeType ?: request.type).orEmpty().substringBefore('/').ifEmpty { "unknown" }),
                     AnalyticsEvents.P_TARGET to tab.route
                 )
             )
