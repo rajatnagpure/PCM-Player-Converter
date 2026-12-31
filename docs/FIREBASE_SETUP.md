@@ -340,7 +340,7 @@ The definitions live in `customDimensions` and `customMetrics` in `firebase/ga4_
 | PCM encoding | `encoding` | `bit_8`, `bit_16`, `float_32` |
 | Sample rate | `sample_rate` | `44100`, `48000` |
 | Channels | `channels` | `1`, `2` |
-| Error type | `error_type` | `unreadable_file`, `no_sound`, `ENOSPC`, `IOException` |
+| Error type | `error_type` | `unreadable_file`, `no_sound`, `ENOSPC`, `IOException`. For a refused file: `a picture`, `empty` |
 | Failure stage | `stage` | `convert`, `copy_out` |
 | Import source | `source` | `picker`, `external_intent`, `other_tab`, `sample` |
 | Target screen | `target` | `converter`, `generator` |
@@ -527,7 +527,7 @@ To tell two posts in the same campaign apart, add `%26utm_content%3D<post_name>`
 |---|---|---|
 | `screen_view` | `screen_name` | Converter, generator, help, player or settings becomes visible |
 | `file_import` / `file_import_failed` | `source`, `target`, `file_ext`, `size_bucket` | A file is picked or shared in. This also counts files that turn out not to fit |
-| `file_refused` | `source`, `target`, `file_ext`, `size_bucket` | The app says that a file doesn't fit: no sound in it, or it has to be decoded first |
+| `file_refused` | `source`, `target`, `file_ext`, `size_bucket`, `error_type` | The app says that a file doesn't fit: no sound in it, or it has to be decoded first. `error_type` is what it was instead, such as `a picture` or `empty`. Version 8.2 doesn't send that yet |
 | `file_moved` | `source`, `target`, `file_ext`, `size_bucket` | A file goes on to the other tab. `target` is where it goes |
 | `file_used_anyway` | `source`, `target`, `file_ext`, `size_bucket` | **Use it anyway** is tapped |
 | `sample_opened` | `screen` | **Try it with a sample** is tapped. It isn't a `file_import` |

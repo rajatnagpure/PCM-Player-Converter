@@ -134,7 +134,7 @@ class ConverterViewModel @Inject constructor(
     private fun ask(file: IncomingFile, notice: FileNotice): Boolean {
         fileInQuestion = file
         _uiState.value = _uiState.value.copy(notice = notice)
-        analytics.logEvent(AnalyticsEvents.FILE_REFUSED, describe(file))
+        analytics.logEvent(AnalyticsEvents.FILE_REFUSED, describe(file) + (AnalyticsEvents.P_ERROR_TYPE to notice.reason))
         return true
     }
 

@@ -10,8 +10,16 @@ enum class FileAction(val label: String) {
     SHOW_ALL("Show every file")
 }
 
-/** One line about the file that was just brought in, and what can be done with it. */
-data class FileNotice(val text: String, val isProblem: Boolean = true, val actions: List<FileAction> = emptyList()) {
+/**
+ * One line about the file that was just brought in, and what can be done with it.
+ * [reason] tells analytics why a file was refused: what it is instead, and never its name.
+ */
+data class FileNotice(
+    val text: String,
+    val isProblem: Boolean = true,
+    val actions: List<FileAction> = emptyList(),
+    val reason: String? = null
+) {
 
     companion object {
         val CANT_OPEN = FileNotice("Couldn't open that file. Try selecting it here.")
@@ -23,23 +31,25 @@ data class FileNotice(val text: String, val isProblem: Boolean = true, val actio
         /** On the Converter, for a file that has to be decoded first. */
         fun wouldBeNoise(name: String, what: String) = FileNotice(
             "${short(name)} is $what, not raw PCM. Here it would only play as noise.",
-            actions = listOf(FileAction.DECODE, FileAction.USE_ANYWAY)
+            actions = listOf(FileAction.DECODE, FileAction.USE_ANYWAY),
+            reason = what
         )
 
         /** On the Converter, for a WAV with samples the app has no setting for. Decoding wouldn't change those. */
         fun unknownSamples(name: String, what: String) =
-            FileNotice("${short(name)} is $what. This app can't play that kind.", actions = listOf(FileAction.USE_ANYWAY))
+            FileNotice("${short(name)} is $what. This app can't play that kind.", actions = listOf(FileAction.USE_ANYWAY), reason = what)
 
         fun noSound(name: String, what: String, vararg actions: FileAction) =
-            FileNotice("${short(name)} is $what. There's no sound in it.", actions = actions.toList())
+            FileNotice("${short(name)} is $what. There's no sound in it.", actions = actions.toList(), reason = what)
 
         fun empty(name: String, vararg actions: FileAction) =
-            FileNotice("${short(name)} is empty. There's nothing in it to play.", actions = actions.toList())
+            FileNotice("${short(name)} is empty. There's nothing in it to play.", actions = actions.toList(), reason = "empty")
 
         /** On the Generator, for a file that this phone can't decode. */
         fun cantDecode(name: String, what: String) = FileNotice(
             "${short(name)} is $what, but Android can't read any sound in it.",
-            actions = listOf(FileAction.CHOOSE_ANOTHER)
+            actions = listOf(FileAction.CHOOSE_ANOTHER),
+            reason = "$what that Android can't read"
         )
 
         fun settingsFromFile(config: AudioConfig): FileNotice {

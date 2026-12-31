@@ -65,7 +65,7 @@ object FileSniffer {
             has("\u00FD7zXZ\u0000") -> NotSound("an XZ archive")
             has("%PDF-") -> NotSound("a PDF")
             has("\u00D0\u00CF\u0011\u00E0\u00A1\u00B1\u001A\u00E1") -> NotSound("a document")
-            PICTURE_MARKS.any { has(it) } -> NotSound("a picture")
+            isJpeg(head) || PICTURE_MARKS.any { has(it) } -> NotSound("a picture")
             has("\u007FELF") || has("dex\n") || isWindowsProgram(head) -> NotSound("a program")
             has("SQLite format 3") -> NotSound("a database")
 
@@ -127,6 +127,16 @@ object FileSniffer {
         length.takeIf { isFrame && it > 7 }
     }
 
+    /**
+     * A quiet recording can start with "FF D8 FF" too: in 16-bit samples that's just -40 and something below zero.
+     * In a picture, a block with a readable name comes next, such as "JFIF" or "Exif", or a table with a fixed length.
+     */
+    private fun isJpeg(head: ByteArray): Boolean {
+        if (!head.has("\u00FF\u00D8\u00FF") || head.size < 10) return false
+        val isTable = head.has("\u00DB\u0000", at = 3) && head.unsigned(5) in JPEG_TABLE_BYTES
+        return isTable || (6..9).all { head.unsigned(it) in 0x20..0x7E }
+    }
+
     /** "MZ" alone is only two bytes, but a real program also says where its "PE" header is. */
     private fun isWindowsProgram(head: ByteArray): Boolean {
         if (!head.has("MZ") || head.size < 0x40) return false
@@ -154,7 +164,8 @@ object FileSniffer {
     private val MPEG2_KBPS = intArrayOf(8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160)
 
     private val PICTURE_BRANDS = listOf("heic", "heix", "hevc", "mif1", "msf1", "avif", "crx ")
-    private val PICTURE_MARKS = listOf("\u00FF\u00D8\u00FF", "\u0089PNG\r\n\u001A\n", "GIF8", "II*\u0000", "MM\u0000*")
+    private val JPEG_TABLE_BYTES = setOf(67, 132, 197) // one, two or three tables of 65 bytes, and the length itself
+    private val PICTURE_MARKS = listOf("\u0089PNG\r\n\u001A\n", "GIF8", "II*\u0000", "MM\u0000*")
     private val APP_ENDINGS = setOf("apk", "xapk", "apkm", "apks", "aab")
     private val DOCUMENT_ENDINGS = setOf("docx", "xlsx", "pptx", "odt", "ods", "odp", "epub")
 

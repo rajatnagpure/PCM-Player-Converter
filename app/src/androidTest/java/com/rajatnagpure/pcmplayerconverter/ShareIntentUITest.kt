@@ -68,7 +68,7 @@ class ShareIntentUITest {
 
     @Test
     fun picture_isExplained() {
-        ActivityScenario.launch<MainActivity>(open("photo.jpg", "application/octet-stream", "\u00FF\u00D8\u00FF\u00E0")).use {
+        ActivityScenario.launch<MainActivity>(open("photo.jpg", "application/octet-stream", "\u00FF\u00D8\u00FF\u00E0\u0000\u0010JFIF")).use {
             waitFor("photo.jpg is a picture. There's no sound in it.")
         }
     }
@@ -104,7 +104,7 @@ class ShareIntentUITest {
     fun files_thatArriveWhileHelpIsOpen_closeHelp() {
         for ((intent, expected) in listOf(
             open("take 3.pcm", "application/octet-stream") to "Input File",
-            open("photo.jpg", "application/octet-stream", "\u00FF\u00D8\u00FF\u00E0") to "photo.jpg is a picture",
+            open("photo.jpg", "application/octet-stream", "\u00FF\u00D8\u00FF\u00E0\u0000\u0010JFIF") to "photo.jpg is a picture",
             open("song.mp3", "audio/mpeg", "ID3") to "Select Audio"
         )) {
             val start = Intent(app, MainActivity::class.java)
