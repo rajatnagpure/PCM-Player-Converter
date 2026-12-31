@@ -94,7 +94,7 @@ class FileSnifferTest {
         assertEquals(NotSound("an Android app"), FileSniffer.identify(zip, "game.apk"))
         assertEquals(NotSound("a document"), FileSniffer.identify(zip, "letter.docx"))
         assertEquals(NotSound("a ZIP archive"), FileSniffer.identify(zip, "pack.zip"))
-        assertEquals(NotSound("a picture"), FileSniffer.identify(startingWith("\u00FF\u00D8\u00FF\u00E0"), "photo.jpg"))
+        assertEquals(NotSound("a picture"), FileSniffer.identify(startingWith("\u00FF\u00D8\u00FF\u00E0\u0000\u0010JFIF"), "photo.jpg"))
         assertEquals(NotSound("a picture"), FileSniffer.identify(startingWith("\u0000\u0000\u0000\u001Cftypheic"), "photo"))
         assertEquals(NotSound("a PDF"), FileSniffer.identify(startingWith("%PDF-1.7"), "bill.pdf"))
         assertEquals(FileKind.Empty, FileSniffer.identify(ByteArray(0), "recording.pcm"))
@@ -102,6 +102,27 @@ class FileSnifferTest {
         val program = startingWith("MZ").also { it[0x3C] = 0x40; it[0x3D] = 0; "PE\u0000\u0000".toByteArray().copyInto(it, 0x40) }
         assertEquals(NotSound("a program"), FileSniffer.identify(program, "setup.exe"))
         assertEquals("two letters don't make a program", Raw, FileSniffer.identify(startingWith("MZ"), "a.pcm"))
+    }
+
+    @Test
+    fun `a quiet recording can start like a picture`() {
+        // Quiet speech as 16-bit samples, big end first: -40, -52, -56, -46, -38 and -40, -27, -13, -5, -3
+        assertEquals(Raw, FileSniffer.identify(startingWith("\u00FF\u00D8\u00FF\u00CC\u00FF\u00C8\u00FF\u00D2\u00FF\u00DA"), "a.pcm"))
+        assertEquals(Raw, FileSniffer.identify(startingWith("\u00FF\u00D8\u00FF\u00E5\u00FF\u00F3\u00FF\u00FB\u00FF\u00FD"), "a.pcm"))
+        assertEquals("cut off", Raw, FileSniffer.identify("\u00FF\u00D8\u00FF".toByteArray(Charsets.ISO_8859_1), "a.pcm"))
+    }
+
+    @Test
+    fun `a picture is recognised without its name`() {
+        val starts = mapOf(
+            "from an app" to "\u00E0\u0000\u0010JFIF", "from a camera" to "\u00E1\u0062\u00A5Exif", "edited" to "\u00E1\u0004\u00D2http:",
+            "with a colour profile" to "\u00E2\u0002\u001CICC_PROFILE", "from Adobe" to "\u00EE\u0000\u000EAdobe", "from ffmpeg" to "\u00FE\u0000\u0010Lavc61",
+            "one table" to "\u00DB\u0000\u0043\u0000", "two tables" to "\u00DB\u0000\u0084\u0000"
+        )
+        for ((which, start) in starts) {
+            assertEquals(which, NotSound("a picture"), FileSniffer.identify(startingWith("\u00FF\u00D8\u00FF$start"), "temp_audio_file"))
+        }
+        assertEquals("by its type", NotSound("a picture"), FileSniffer.identify(startingWith("\u00FF\u00D8\u00FF\u00C0"), "1234", "image/jpeg"))
     }
 
     @Test

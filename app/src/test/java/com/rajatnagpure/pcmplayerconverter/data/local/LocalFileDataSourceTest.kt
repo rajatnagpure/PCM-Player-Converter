@@ -127,6 +127,17 @@ class LocalFileDataSourceTest {
     }
 
     @Test
+    fun `a file is only empty if the app that has it doesn't say otherwise`() = runTest {
+        provide(numbered, "take.pcm", ByteArray(0))
+        assertEquals(FileKind.Empty, dataSource.look(numbered)!!.kind)
+
+        // A file in the cloud: its size is known, but nothing comes
+        provide(numbered, "take.pcm", ByteArray(64_000))
+        every { contentResolver.openInputStream(numbered) } answers { ByteArray(0).inputStream() }
+        assertNull(dataSource.look(numbered))
+    }
+
+    @Test
     fun `look says nothing about a file it may not open`() = runTest {
         provide(numbered, "take.pcm", ByteArray(10))
         every { contentResolver.openInputStream(numbered) } throws SecurityException("Permission Denial")

@@ -108,7 +108,17 @@ class GeneratorViewModelTest {
         assertNull(state.selectedFileToConvert)
         assertEquals("song.wma is a WMA file, but Android can't read any sound in it.", state.notice!!.text)
         assertEquals(listOf(FileAction.CHOOSE_ANOTHER), state.notice!!.actions)
-        assertEquals(1, analytics.named(AnalyticsEvents.FILE_REFUSED).size)
+        assertEquals("a WMA file that Android can't read", analytics.named(AnalyticsEvents.FILE_REFUSED).single().params[AnalyticsEvents.P_ERROR_TYPE])
+    }
+
+    @Test
+    fun `a file without sound is explained, and analytics learn what it was`() = runTest {
+        pick(fileOf("photo.jpg", FileKind.NotSound("a picture")))
+        assertEquals("photo.jpg is a picture. There's no sound in it.", state.notice!!.text)
+        pick(fileOf("song.mp3", FileKind.Empty))
+        assertEquals("song.mp3 is empty. There's nothing in it to play.", state.notice!!.text)
+
+        assertEquals(listOf("a picture", "empty"), analytics.named(AnalyticsEvents.FILE_REFUSED).map { it.params[AnalyticsEvents.P_ERROR_TYPE] })
     }
 
     @Test

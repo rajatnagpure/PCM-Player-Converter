@@ -41,6 +41,8 @@ class LocalFileDataSource @Inject constructor(
             val resolver = context.contentResolver
             val head = resolver.openInputStream(uri)?.use { it.readHead(FileSniffer.HEAD_BYTES) } ?: return@withContext null
             val (name, size) = describe(uri)
+            // The other app knows the file but couldn't get it, for example from the cloud. That isn't an empty file.
+            if (head.isEmpty() && size > 0) return@withContext null
             val type = resolver.getType(uri) ?: claimedType
             var kind = FileSniffer.identify(head, name, type)
             // Long notes or a cover picture can come before the settings, so they may not be in the first bytes

@@ -194,7 +194,7 @@ class GeneratorViewModel @Inject constructor(
 
     private fun refuse(file: IncomingFile, notice: FileNotice): Boolean {
         _uiState.value = _uiState.value.copy(notice = notice)
-        analytics.logEvent(AnalyticsEvents.FILE_REFUSED, describe(file))
+        analytics.logEvent(AnalyticsEvents.FILE_REFUSED, describe(file) + (AnalyticsEvents.P_ERROR_TYPE to notice.reason))
         return true
     }
 

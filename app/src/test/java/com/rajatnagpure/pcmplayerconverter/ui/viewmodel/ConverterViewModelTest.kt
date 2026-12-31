@@ -129,6 +129,19 @@ class ConverterViewModelTest {
     }
 
     @Test
+    fun `analytics learn why a file was refused`() = runTest {
+        pick(fileOf("photo.pcm", FileKind.NotSound("a picture")))
+        pick(fileOf("song.pcm", FileKind.Encoded("an MP3 file")))
+        pick(fileOf("take.pcm", FileKind.Empty))
+        pick(fileOf("master.pcm", wav(channels = 2, sampleRate = 48000, bits = 24)))
+
+        assertEquals(
+            listOf("a picture", "an MP3 file", "empty", "a 24-bit WAV file with 2 channels"),
+            analytics.named(AnalyticsEvents.FILE_REFUSED).map { it.params[AnalyticsEvents.P_ERROR_TYPE] }
+        )
+    }
+
+    @Test
     fun `an empty file can't be used anyway`() = runTest {
         pick(fileOf("take.pcm", FileKind.Empty))
 
@@ -276,6 +289,9 @@ class ConverterViewModelTest {
     fun `analytics never learn the file name`() = runTest {
         pick(fileOf("private name.pcm"))
         pick(fileOf("private photo.jpg", FileKind.NotSound("a picture")))
+        pick(fileOf("private song.mp3", FileKind.Encoded("an MP3 file")))
+        pick(fileOf("private take.pcm", FileKind.Empty))
+        pick(fileOf("private master.wav", wav(channels = 2, sampleRate = 48000, bits = 24)))
 
         assertTrue(analytics.events.none { event -> event.params.values.any { it.toString().contains("private") } })
         assertEquals("1-10MB", analytics.named(AnalyticsEvents.FILE_IMPORT).first().params[AnalyticsEvents.P_SIZE_BUCKET])
